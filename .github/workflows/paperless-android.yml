@@ -1,0 +1,41 @@
+name: Paperless Android APK
+
+on:
+  push:
+    paths:
+      - "paperless-android/**"
+      - ".github/workflows/paperless-android.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: paperless-android
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          if ! ./gradlew --no-daemon assembleRelease 2>&1 | tee build.log; then
+            # Surface compiler and Gradle errors as annotations on the run.
+            grep -E '^e: |error:|ERROR:|What went wrong' -A3 build.log | head -60 \
+              | sed 's/%/%25/g' | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paperless-viewer-apk
+          path: paperless-android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
