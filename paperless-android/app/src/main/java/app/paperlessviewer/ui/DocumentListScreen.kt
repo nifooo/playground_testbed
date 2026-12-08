@@ -228,19 +228,19 @@ private fun FilterRow(vm: DocumentListViewModel) {
             label = "Korrespondent",
             selected = f.correspondentId?.let { l.correspondents[it]?.name ?: "#$it" },
             options = l.correspondents.values.map { it.id to it.name },
-            onSelect = { vm.setFilter(f.copy(correspondentId = it)) },
+            onSelect = { vm.applyFilter(f.copy(correspondentId = it)) },
         )
         FilterDropdown(
             label = "Dokumenttyp",
             selected = f.documentTypeId?.let { l.documentTypes[it]?.name ?: "#$it" },
             options = l.documentTypes.values.map { it.id to it.name },
-            onSelect = { vm.setFilter(f.copy(documentTypeId = it)) },
+            onSelect = { vm.applyFilter(f.copy(documentTypeId = it)) },
         )
         FilterDropdown(
             label = "Tag",
             selected = f.tagId?.let { l.tags[it]?.name ?: "#$it" },
             options = l.tags.values.map { it.id to it.name },
-            onSelect = { vm.setFilter(f.copy(tagId = it)) },
+            onSelect = { vm.applyFilter(f.copy(tagId = it)) },
         )
     }
 }

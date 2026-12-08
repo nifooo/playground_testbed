@@ -55,7 +55,7 @@ class DocumentListViewModel(private val api: PaperlessApi) : ViewModel() {
         reload(debounce = true)
     }
 
-    fun setFilter(newFilter: DocumentFilter) {
+    fun applyFilter(newFilter: DocumentFilter) {
         if (newFilter == filter) return
         filter = newFilter
         reload()
