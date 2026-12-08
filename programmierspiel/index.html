@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Einhorn-Weg</title>
+<meta name="claude:search" content="Ein einfaches Programmierspiel für Kinder: Mit großen Pfeiltasten legt man Schritt für Schritt einen Weg auf einem 4×4-Raster vom Einhorn zum Apfel. Ist der Weg fertig, drückt man Play und das Einhorn läuft die programmierte Strecke ab. Bunte Wiese, große Knöpfe, auch per Tastatur spielbar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: fröhlich, ruhig, für ein Kind – wenig Text, große Ziele
+   IDEA: ein Spielbrett auf einer Wiese, der Weg wird mit Pfeil-Kärtchen gelegt
+   PICTURE: das 4×4-Brett selbst, mit Einhorn und Apfel, oben 2/3 des Bildschirms
+   COLOUR and TYPE: Himmelblau-Wiese, Brett in Creme, aktives Feld grün, Pfeile in Pink; Baloo 2
+   LAYOUT: oben Brett, unten Steuerkreuz mit Play/Zurück/Neu */
+:root{color-scheme:light dark;
+--bg:light-dark(#bfe6ff,#1d2440);--ground:light-dark(#8fd16a,#2f5a3a);
+--board:light-dark(#fff7e8,#2b2f4a);--cell:light-dark(#ffffff,#363b5c);--line:light-dark(#e9d9bd,#4a5078);
+--ink:light-dark(#3a2a4a,#f4efff);--green:#3fc45a;--greenSoft:light-dark(#c9f2d0,#2f6b45);
+--pink:#ff5fa2;--trail:light-dark(#ffe1ef,#5a3a5c);--btn:light-dark(#ffffff,#3a3f63);--sh:light-dark(#d7c3a0,#151831)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;color:var(--ink);font:600 17px/1.3 "Baloo 2",system-ui,sans-serif;overflow:hidden;
+background:linear-gradient(var(--bg) 0 62%,var(--ground) 62%);user-select:none;-webkit-user-select:none}
+.app{height:100dvh;display:grid;grid-template-rows:2fr 1fr;padding:max(10px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom))}
+.top{display:grid;place-items:center;position:relative}
+.board{--s:min(92vw,calc(66dvh - 24px),560px);width:var(--s);height:var(--s);position:relative;
+background:var(--board);border-radius:26px;padding:10px;box-shadow:0 10px 0 var(--sh),0 18px 30px rgb(0 0 0/.15)}
+.grid{position:relative;width:100%;height:100%;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:8px}
+.cell{background:var(--cell);border-radius:16px;border:3px solid var(--line);display:grid;place-items:center;position:relative;transition:background .2s,border-color .2s}
+.cell.trail{background:var(--trail);border-color:var(--pink)}
+.cell.active{background:var(--greenSoft);border-color:var(--green);animation:pulse 1.1s ease-in-out infinite}
+.cell.bad{animation:shake .35s}
+.cell svg{width:62%;height:62%;color:var(--pink);filter:drop-shadow(0 3px 0 rgb(0 0 0/.12))}
+.sprite{position:absolute;width:calc((100% - 44px)/4);height:calc((100% - 44px)/4);display:grid;place-items:center;
+font-size:calc(var(--s)*.15);line-height:1;pointer-events:none;transition:left .45s ease-in-out,top .45s ease-in-out}
+.sprite span{display:block;transition:transform .2s}
+.uni{z-index:3}.uni.hop span{animation:hop .45s}
+.uni.right span{transform:scaleX(-1)}
+.apple{z-index:2}.apple.eaten span{animation:eat .6s forwards}
+.msg{position:absolute;inset:0;display:none;place-items:center;z-index:5;border-radius:26px;background:rgb(255 255 255/.55);backdrop-filter:blur(2px)}
+.msg.show{display:grid}
+.msg div{background:var(--btn);padding:18px 26px;border-radius:22px;text-align:center;font-size:clamp(28px,7vw,44px);font-weight:800;box-shadow:0 6px 0 var(--sh)}
+.star{position:absolute;font-size:28px;z-index:6;pointer-events:none;animation:fly 1.2s ease-out forwards}
+.bottom{display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;gap:clamp(14px,5vw,48px);padding-top:8px}
+.pad{display:grid;grid-template-columns:repeat(3,var(--b));grid-template-rows:repeat(2,var(--b));gap:8px;--b:min(19vw,calc((33dvh - 50px)/2),96px)}
+.pad .up{grid-column:2;grid-row:1}.pad .left{grid-column:1;grid-row:2}.pad .down{grid-column:2;grid-row:2}.pad .right{grid-column:3;grid-row:2}
+button{font:inherit;color:var(--ink);border:0;cursor:pointer;background:var(--btn);border-radius:20px;box-shadow:0 6px 0 var(--sh);
+display:grid;place-items:center;transition:transform .08s,box-shadow .08s,opacity .2s;touch-action:manipulation}
+button:active{transform:translateY(5px);box-shadow:0 1px 0 var(--sh)}
+button:focus-visible{outline:4px solid var(--pink);outline-offset:3px}
+button:disabled{opacity:.35;cursor:default;transform:none;box-shadow:0 6px 0 var(--sh)}
+.pad button svg{width:64%;height:64%;color:var(--pink)}
+.side{display:grid;gap:10px;--b:min(19vw,calc((33dvh - 50px)/2),96px)}
+.play{width:calc(var(--b)*1.3);height:var(--b);background:var(--green);color:#fff}
+.play svg{width:46%;height:46%}
+.play.ready{animation:pulse 1s ease-in-out infinite}
+.small{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.small button{height:calc(var(--b)*.62);font-size:15px;padding:0 6px}
+.small svg{width:26px;height:26px}
+@keyframes pulse{50%{transform:scale(1.05)}}
+@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+@keyframes hop{50%{transform:translateY(-22%)}}
+.uni.right.hop span{animation:hopR .45s}
+@keyframes hopR{0%,100%{transform:scaleX(-1)}50%{transform:scaleX(-1) translateY(-22%)}}
+@keyframes eat{40%{transform:scale(1.4)}100%{transform:scale(0);opacity:0}}
+@keyframes fly{to{transform:translate(var(--x),var(--y)) rotate(200deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(orientation:landscape) and (max-height:600px){
+ .app{grid-template-rows:1fr;grid-template-columns:auto auto;justify-content:center;gap:24px;align-items:center}
+ .board{--s:min(calc(100dvh - 40px),56vw)}
+ .bottom{grid-template-columns:auto;padding:0}
+ .pad,.side{--b:min(15vh,80px)}
+ body{background:linear-gradient(var(--bg) 0 70%,var(--ground) 70%)}}
+</style>
+</head>
+<body>
+<div class="app">
+ <section class="top">
+  <div class="board" id="board">
+   <div class="grid" id="grid"></div>
+   <div class="sprite apple" id="apple"><span>🍎</span></div>
+   <div class="sprite uni" id="uni"><span>🦄</span></div>
+   <div class="msg" id="msg"><div>Juhu! 🎉</div></div>
+  </div>
+ </section>
+ <section class="bottom">
+  <div class="pad">
+   <button class="up" data-d="up" aria-label="Nach oben"><svg viewBox="0 0 24 24"><use href="#arr"/></svg></button>
+   <button class="left" data-d="left" aria-label="Nach links"><svg viewBox="0 0 24 24" style="transform:rotate(-90deg)"><use href="#arr"/></svg></button>
+   <button class="down" data-d="down" aria-label="Nach unten"><svg viewBox="0 0 24 24" style="transform:rotate(180deg)"><use href="#arr"/></svg></button>
+   <button class="right" data-d="right" aria-label="Nach rechts"><svg viewBox="0 0 24 24" style="transform:rotate(90deg)"><use href="#arr"/></svg></button>
+  </div>
+  <div class="side">
+   <button class="play" id="play" aria-label="Los!" disabled><svg viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z" fill="currentColor"/></svg></button>
+   <div class="small">
+    <button id="undo" aria-label="Zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <button id="new" aria-label="Neues Spiel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
+   </div>
+  </div>
+ </section>
+</div>
+<svg width="0" height="0" style="position:absolute"><defs>
+ <symbol id="arr" viewBox="0 0 24 24"><path d="M12 2.5 3.5 11.5h5.5V21a1.5 1.5 0 0 0 1.5 1.5h3a1.5 1.5 0 0 0 1.5-1.5v-9.5h5.5z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<script>
+{
+const N=4,D={up:[-1,0,0],right:[0,1,90],down:[1,0,180],left:[0,-1,-90]};
+const $=id=>document.getElementById(id);
+const grid=$('grid'),uniEl=$('uni'),appleEl=$('apple'),playBtn=$('play'),msg=$('msg');
+let apple,uni,start,path,active,running=false,ac;
+
+const cells=[];
+for(let r=0;r<N;r++)for(let c=0;c<N;c++){const d=document.createElement('div');d.className='cell';grid.appendChild(d);cells.push(d)}
+const cellAt=(r,c)=>cells[r*N+c];
+const same=(a,b)=>a&&b&&a.r===b.r&&a.c===b.c;
+
+function place(el,p){el.style.left=`calc(10px + ${p.c}*((100% - 44px)/4 + 8px))`;el.style.top=`calc(10px + ${p.r}*((100% - 44px)/4 + 8px))`}
+
+function beep(f,t=.12){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.type='triangle';
+ g.gain.setValueAtTime(.15,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+t);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+t)}catch(e){}}
+
+function newGame(){
+ running=false;msg.classList.remove('show');appleEl.classList.remove('eaten');uniEl.classList.remove('right');
+ apple={r:0,c:Math.floor(Math.random()*N)};
+ uni={r:N-1,c:Math.floor(Math.random()*N)};
+ start={r:N-2,c:uni.c};
+ path=[];active={...start};
+ for(const el of [uniEl,appleEl])el.style.transition='none';
+ place(appleEl,apple);place(uniEl,uni);
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{uniEl.style.transition='';appleEl.style.transition=''}));
+ render();
+}
+
+function render(){
+ cells.forEach(c=>{c.className='cell';c.innerHTML=''});
+ for(const s of path){const el=cellAt(s.r,s.c);el.classList.add('trail');el.innerHTML=`<svg viewBox="0 0 24 24" style="transform:rotate(${D[s.d][2]}deg)"><use href="#arr"/></svg>`}
+ if(active&&!running)cellAt(active.r,active.c).classList.add('active');
+ const done=!active;
+ playBtn.disabled=!done||running;playBtn.classList.toggle('ready',done&&!running);
+ document.querySelectorAll('.pad button').forEach(b=>b.disabled=done||running);
+ $('undo').disabled=!path.length||running;
+}
+
+function bad(){const el=cellAt(active.r,active.c);el.classList.remove('bad');void el.offsetWidth;el.classList.add('bad');beep(160,.2)}
+
+function move(d){
+ if(running||!active)return;
+ const n={r:active.r+D[d][0],c:active.c+D[d][1]};
+ const used=same(n,start)||path.some(s=>same(s,n));
+ if(n.r<0||n.r>=N||n.c<0||n.c>=N||same(n,uni)||used)return bad();
+ path.push({...active,d});
+ beep(440+path.length*60);
+ active=same(n,apple)?null:n;
+ if(!active)setTimeout(()=>beep(880,.25),120);
+ render();
+}
+
+function undo(){
+ if(running||!path.length)return;
+ const s=path.pop();active={r:s.r,c:s.c};beep(300);render();
+}
+
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function hopTo(p){
+ uniEl.classList.remove('hop');void uniEl.offsetWidth;uniEl.classList.add('hop');
+ place(uniEl,p);await wait(480);
+}
+async function play(){
+ if(running||active)return;
+ running=true;render();
+ await hopTo(start);beep(500);
+ for(const s of path){
+  const n={r:s.r+D[s.d][0],c:s.c+D[s.d][1]};
+  if(s.d==='right')uniEl.classList.add('right');if(s.d==='left')uniEl.classList.remove('right');
+  await hopTo(n);beep(520+Math.random()*200);
+ }
+ appleEl.classList.add('eaten');
+ [660,880,1100].forEach((f,i)=>setTimeout(()=>beep(f,.2),i*140));
+ stars();
+ await wait(600);msg.classList.add('show');
+}
+function stars(){
+ const b=$('board');
+ for(let i=0;i<14;i++){const s=document.createElement('div');s.className='star';s.textContent=['⭐','✨','🌈','💖'][i%4];
+  s.style.left=uniEl.offsetLeft+uniEl.offsetWidth/2-14+'px';s.style.top=uniEl.offsetTop+'px';
+  const a=Math.random()*Math.PI*2,r=80+Math.random()*120;s.style.setProperty('--x',Math.cos(a)*r+'px');s.style.setProperty('--y',Math.sin(a)*r+'px');
+  b.appendChild(s);setTimeout(()=>s.remove(),1300)}
+}
+
+document.querySelectorAll('.pad button').forEach(b=>b.addEventListener('click',()=>move(b.dataset.d)));
+playBtn.addEventListener('click',play);
+$('undo').addEventListener('click',undo);
+$('new').addEventListener('click',newGame);
+msg.addEventListener('click',newGame);
+addEventListener('keydown',e=>{
+ const k={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'}[e.key];
+ if(k){e.preventDefault();move(k)}
+ else if(e.key==='Enter'||e.key===' '){e.preventDefault();if(msg.classList.contains('show'))newGame();else play()}
+ else if(e.key==='Backspace'){e.preventDefault();undo()}
+});
+newGame();
+}
+</script>
+</body>
+</html>
