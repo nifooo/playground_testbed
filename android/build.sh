@@ -16,6 +16,8 @@ html = re.sub(r'<link href="https://fonts.googleapis.com[^>]*>',
   '<style>@font-face{font-family:"Baloo 2";font-weight:400 800;src:url(baloo2.woff2) format("woff2")}</style>', html)
 open('assets/index.html', 'w', encoding='utf-8').write(html)
 PY
+# Bild für den Juhu-Screen (privat, nicht im Repository)
+cp ../programmierspiel/maedchen.jpg assets/ 2>/dev/null || echo 'Hinweis: programmierspiel/maedchen.jpg fehlt'
 
 [ -f res/mipmap-mdpi/ic_launcher.png ] || node make-icons.js
 

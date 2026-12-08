@@ -1,2 +1,4 @@
 build/
 *.keystore
+dist/
+assets/maedchen.jpg
