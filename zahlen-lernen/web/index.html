@@ -8,14 +8,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Zahlen lernen</title>
 <meta name="claude:search" content="Ein Lernspiel für Kinder: Eine Stimme sagt eine Zahl, auf Deutsch oder Englisch, und das Kind tippt unter drei bunten Holzklötzen den richtigen an. Am Anfang wählt man den Zahlenraum 1 bis 10 oder 1 bis 20. Fröhliches, sonnengelbes Spielzeug-Design für Handy und Tablet, ähnlich einer Zahlen-Hörübung oder einem Lernquiz.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: warm, playful, encouraging – for small children, big and simple.
    IDEA: wooden toy number blocks on a sunny play mat.
    PICTURE: three chunky painted blocks with lit tops and side shadows, the game itself.
    COLOUR and TYPE: sunflower yellow ground, blocks in tomato, sky, leaf; Fredoka rounded.
    LAYOUT: slim top bar, big "listen" button, three blocks filling the width; start sheet before. */
+@font-face{font-family:Fredoka;font-weight:300 700;font-display:swap;src:url(fonts/fredoka-latin.woff2) format("woff2")}
 :root{color-scheme:light dark;
  --bg:light-dark(#ffd447,#1c2342);--bg2:light-dark(#ffc928,#151a33);
  --ink:light-dark(#3a2410,#fff6dc);--soft:light-dark(#7a5520,#b9bfe0);
@@ -139,7 +138,10 @@ const save=()=>{try{localStorage.setItem('zahlen-lernen',JSON.stringify(st))}cat
 let target=0,last=0,choices=[],tries=0,ok=0,rounds=0,streak=0,locked=false,timer=0;
 
 const synth=window.speechSynthesis;
-const hasSpeech=!!(synth&&window.SpeechSynthesisUtterance);
+const bridge=window.AndroidTTS||null;
+const hasSpeech=!!bridge||!!(synth&&window.SpeechSynthesisUtterance);
+const cbs={};let cbN=0;
+window.__ttsDone=id=>{const f=cbs[id];delete cbs[id];f&&f()};
 let voices=[];
 const loadVoices=()=>{try{voices=synth.getVoices()||[]}catch(e){voices=[]}};
 if(hasSpeech){loadVoices();synth.onvoiceschanged=loadVoices}
@@ -151,6 +153,13 @@ function voiceFor(lang){
  return list[0]||null}
 function say(text,after){
  if(!hasSpeech){after&&after();return false}
+ if(bridge){
+  const b=$('listen');b.classList.add('talk');
+  let done=false;const end=()=>{if(done)return;done=true;b.classList.remove('talk');after&&after()};
+  const id='u'+(++cbN);cbs[id]=end;setTimeout(end,4000);
+  let ok=false;try{ok=bridge.speak(text,st.lang,id)}catch(e){}
+  if(!ok){showWordAlways=true;showWord()}
+  return ok}
  try{
   synth.cancel();
   const u=new SpeechSynthesisUtterance(text);
@@ -171,7 +180,8 @@ function texts(){
  $('lDe').setAttribute('aria-pressed',st.lang==='de');$('lEn').setAttribute('aria-pressed',st.lang==='en');
  $('v10').setAttribute('aria-pressed',st.max===10);$('v20').setAttribute('aria-pressed',st.max===20);
  if(!$('game').classList.contains('hide'))showWord()}
-function showWord(){$('word').textContent=hasSpeech?'':W[st.lang][target]}
+let showWordAlways=false;
+function showWord(){$('word').textContent=hasSpeech&&!showWordAlways?'':W[st.lang][target]}
 const star='<svg viewBox="0 0 24 24"><path d="M12 2l3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8 5.7 21.4l1.5-7.1L1.8 9.4 9 8.6z" fill="#ffb400" stroke="#a86a00" stroke-width="1.2" stroke-linejoin="round"/></svg>';
 function score(){$('pts').textContent=ok+' / '+rounds;$('stars').innerHTML=star.repeat(Math.min(streak,10))}
 const rnd=n=>1+Math.floor(Math.random()*n);
@@ -203,8 +213,8 @@ function pick(btn){
 
 $('blocks').addEventListener('click',e=>{const b=e.target.closest('.blk');if(b)pick(b)});
 $('listen').addEventListener('click',()=>{if(!say(W[st.lang][target]))showWord()});
-$('lDe').addEventListener('click',()=>{st.lang='de';save();texts();if(!$('game').classList.contains('hide'))say(W.de[target])});
-$('lEn').addEventListener('click',()=>{st.lang='en';save();texts();if(!$('game').classList.contains('hide'))say(W.en[target])});
+$('lDe').addEventListener('click',()=>{showWordAlways=false;st.lang='de';save();texts();if(!$('game').classList.contains('hide'))say(W.de[target])});
+$('lEn').addEventListener('click',()=>{showWordAlways=false;st.lang='en';save();texts();if(!$('game').classList.contains('hide'))say(W.en[target])});
 $('v10').addEventListener('click',()=>{st.max=10;save();texts()});
 $('v20').addEventListener('click',()=>{st.max=20;save();texts()});
 $('go').addEventListener('click',()=>{
@@ -215,6 +225,8 @@ $('go').addEventListener('click',()=>{
 $('home').addEventListener('click',()=>{
  clearTimeout(timer);if(hasSpeech)try{synth.cancel()}catch(e){}
  $('game').classList.add('hide');$('start').classList.remove('hide');$('home').classList.add('hide')});
+window.__ttsFail=()=>{showWordAlways=true;if(target)showWord()};
+window.appBack=()=>{if($('game').classList.contains('hide'))return false;$('home').click();return true};
 texts();
 }
 </script>
