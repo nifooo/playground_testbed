@@ -144,7 +144,7 @@ const cbs={};let cbN=0;
 window.__ttsDone=id=>{const f=cbs[id];delete cbs[id];f&&f()};
 let voices=[];
 const loadVoices=()=>{try{voices=synth.getVoices()||[]}catch(e){voices=[]}};
-if(hasSpeech){loadVoices();synth.onvoiceschanged=loadVoices}
+if(synth&&!bridge){loadVoices();try{synth.onvoiceschanged=loadVoices}catch(e){}}
 function voiceFor(lang){
  const p=lang==='de'?'de':'en';
  const list=voices.filter(v=>(v.lang||'').toLowerCase().replace('_','-').startsWith(p));
