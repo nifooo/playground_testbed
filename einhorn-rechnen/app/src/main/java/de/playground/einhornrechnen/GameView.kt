@@ -36,6 +36,7 @@ class GameView(context: Context) : View(context) {
     private val prefs = context.getSharedPreferences("einhorn", Context.MODE_PRIVATE)
     private var showNumbers = prefs.getBoolean("numbers", false)
     private var maxSum = prefs.getInt("maxSum", 10)
+    private val sound = SoundFx(context).apply { enabled = prefs.getBoolean("sound", true) }
 
     // ---------------------------------------------------------------- Figuren
     private class Sprite(val palette: Palette, var x: Float, var y: Float, var size: Float) {
@@ -99,6 +100,7 @@ class GameView(context: Context) : View(context) {
     private val btnNumbers = RectF()
     private val btnLevel = RectF()
     private val btnNew = RectF()
+    private val btnSound = RectF()
     private var cell = 1f        // Symbolgröße in Feld 1/2
     private var cell3 = 1f       // Symbolgröße in Feld 3
     private var labelY = 0f
@@ -148,6 +150,8 @@ class GameView(context: Context) : View(context) {
         btnNumbers.set(r1.left, by, r1.left + bs, by + bs)
         btnLevel.set(r1.left + bs + bgap, by, r1.left + 2 * bs + bgap, by + bs)
         btnNew.set(r1.right - bs, by, r1.right, by + bs)
+        val ss = top * 0.62f
+        btnSound.set(m * 0.6f, (top - ss) / 2.6f, m * 0.6f + ss, (top - ss) / 2.6f + ss)
 
         cell = min(r1.width(), r1.height()) / 3f
         cell3 = min(r3.width() / 5.3f, r3.height() / 2.15f)
@@ -258,6 +262,7 @@ class GameView(context: Context) : View(context) {
         for (i in 0 until a) {
             val sp = Sprite(PURPLE, p1[i].x, -cell, s1)
             sp.moveTo(p1[i].x, p1[i].y, s1, now, 600, delay = i * 120L)
+            sp.onArrive = { sound.land() }
             field1.add(sp)
         }
         phase = Phase.EDIT
@@ -275,12 +280,14 @@ class GameView(context: Context) : View(context) {
         field1.forEachIndexed { i, s ->
             val t = slots3[i]
             s.moveTo(t.x, t.y, cell3 * 0.92f, now, 700, delay, hop = cell * 0.8f)
+            s.onArrive = { sound.note(i) }
             delay += 140
         }
         field2.forEachIndexed { j, s ->
             if (j < b) {
                 val t = slots3[a + j]
                 s.moveTo(t.x, t.y, cell3 * 0.92f, now, 700, delay, hop = cell * 0.8f)
+                s.onArrive = { sound.note(a + j) }
                 delay += 140
             }
         }
@@ -295,6 +302,7 @@ class GameView(context: Context) : View(context) {
         phase = Phase.SUCCESS
         phaseStart = SystemClock.uptimeMillis()
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        sound.success()
         burst(r3.centerX(), r3.centerY(), 50)
         invalidate()
     }
@@ -302,6 +310,7 @@ class GameView(context: Context) : View(context) {
     private fun fail() {
         phase = Phase.FAIL
         phaseStart = SystemClock.uptimeMillis()
+        sound.fail()
         val gen = generation
         postDelayed({
             if (gen != generation) return@postDelayed
@@ -310,6 +319,7 @@ class GameView(context: Context) : View(context) {
             val (p1, s1) = fieldPositions(field1.size, r1)
             field1.forEachIndexed { i, s -> s.moveTo(p1[i].x, p1[i].y, s1, now, 600, i * 60L, cell * 0.5f) }
             reflowField2(now, 600)
+            sound.back()
             phase = Phase.EDIT
             phaseStart = now
             invalidate()
@@ -336,6 +346,11 @@ class GameView(context: Context) : View(context) {
         val now = SystemClock.uptimeMillis()
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (btnSound.contains(x, y)) {
+                    sound.enabled = !sound.enabled
+                    prefs.edit().putBoolean("sound", sound.enabled).apply()
+                    click(); invalidate(); return true
+                }
                 if (btnNumbers.contains(x, y)) {
                     showNumbers = !showNumbers
                     prefs.edit().putBoolean("numbers", showNumbers).apply()
@@ -367,6 +382,7 @@ class GameView(context: Context) : View(context) {
                     val s = field2[i]
                     if (abs(x - s.x) < s.size * 0.5f && abs(y - s.y) < s.size * 0.5f) {
                         field2.removeAt(i)
+                        sound.pickup()
                         startDrag(s, x, y)
                         reflowField2(now)
                         return true
@@ -378,7 +394,8 @@ class GameView(context: Context) : View(context) {
                     startDrag(s, x, y)
                     s.y = y - cell * 0.35f
                     dragDy = -cell * 0.35f
-                    click()
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    sound.pickup()
                     return true
                 }
             }
@@ -397,9 +414,11 @@ class GameView(context: Context) : View(context) {
                 if (inField && phase == Phase.EDIT && field2.size < 10) {
                     field2.add(s)
                     reflowField2(now)
-                    click()
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    sound.drop()
                 } else {
                     // zurück ins Haus
+                    sound.back()
                     leaving.add(s)
                     s.onArrive = { leaving.remove(s) }
                     s.moveTo(houseRect.centerX(), houseRect.bottom - houseRect.height() * 0.25f, cell * 0.3f, now, 350)
@@ -419,6 +438,12 @@ class GameView(context: Context) : View(context) {
 
     private fun click() {
         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        sound.tap()
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        sound.release()
     }
 
     // ================================================================ Zeichnen
@@ -628,6 +653,37 @@ class GameView(context: Context) : View(context) {
             c.drawRoundRect(r, rad, rad, paint)
             paint.style = Paint.Style.FILL
         }
+        // Lautsprecher – Ton an/aus
+        base(btnSound, false)
+        run {
+            val r = btnSound
+            val u = r.width()
+            val cx = r.left + u * 0.38f; val cy = r.centerY()
+            paint.style = Paint.Style.FILL
+            paint.color = Color.parseColor("#2E7D32")
+            val sp = Path().apply {
+                moveTo(cx - u * 0.2f, cy - u * 0.09f); lineTo(cx - u * 0.07f, cy - u * 0.09f)
+                lineTo(cx + u * 0.08f, cy - u * 0.22f); lineTo(cx + u * 0.08f, cy + u * 0.22f)
+                lineTo(cx - u * 0.07f, cy + u * 0.09f); lineTo(cx - u * 0.2f, cy + u * 0.09f); close()
+            }
+            c.drawPath(sp, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = u * 0.06f
+            paint.strokeCap = Paint.Cap.ROUND
+            if (sound.enabled) {
+                for (k in 1..2) {
+                    val rr = u * (0.1f + 0.1f * k)
+                    c.drawArc(cx + u * 0.08f - rr, cy - rr, cx + u * 0.08f + rr, cy + rr, -45f, 90f, false, paint)
+                }
+            } else {
+                paint.color = Color.parseColor("#D84315")
+                val x0 = cx + u * 0.16f; val d = u * 0.11f
+                c.drawLine(x0, cy - d, x0 + 2 * d, cy + d, paint)
+                c.drawLine(x0, cy + d, x0 + 2 * d, cy - d, paint)
+            }
+            paint.style = Paint.Style.FILL
+        }
+
         // 1 2 3 – Zahlen an/aus
         base(btnNumbers, showNumbers)
         text.textSize = btnNumbers.height() * 0.38f

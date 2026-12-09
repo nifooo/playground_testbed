@@ -11,6 +11,11 @@ Kleine Rechen-App für Kinder: **[Feld 1] + [Feld 2] = [Feld 3]** auf drei grün
   - Zu wenig → die leeren Plätze pulsieren; zu viele → die überzähligen wackeln.
     Danach laufen alle zurück und das Kind kann korrigieren.
 
+**Sounds** (alle im Code erzeugt, `SoundFx.kt`): „Plopp“ beim Herausziehen und Absetzen,
+ein Zischen zurück ins Haus, beim Abspielen klingt **jedes Einhorn, das in Feld 3 landet, einen
+Ton höher** (Tonleiter – hilft beim Mitzählen), eine kleine Fanfare bei richtig und ein freundliches
+„Oh-oh“ bei falsch. Der **Lautsprecher-Knopf oben links** schaltet den Ton aus.
+
 Knöpfe unten links:
 
 | Knopf | Funktion |
