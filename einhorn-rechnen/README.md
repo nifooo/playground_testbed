@@ -22,7 +22,19 @@ Knöpfe unten links:
 |---|---|
 | **123** | Zahlen über den Feldern an/aus (Anzahl je Feld; Feld 2 zählt live mit) |
 | **≤10 / ≤5** | Zahlenraum umschalten |
+| **Symbol** | Symbol wechseln: Einhorn → Apfel → Stern → Fee → Marienkäfer → Blume |
 | **↻** | neue Aufgabe |
+
+Jedes Symbol hat zwei Farben – eine für Feld 1, eine für Feld 2 und das Haus:
+
+| Symbol | Feld 1 | Feld 2 / Haus |
+|---|---|---|
+| Einhorn | lila | grün |
+| Apfel | rot | grün |
+| Stern | gelb | blau |
+| Fee | rosa Kleid | blaues Kleid |
+| Marienkäfer | rot | gelb |
+| Blume | rosa | blau |
 
 Einstellungen werden gespeichert. Die App braucht keine Berechtigungen und keine Bilddateien –
 alles wird mit Canvas gezeichnet (`Painter.kt`), die Spiellogik steckt in `GameView.kt`.

@@ -36,10 +36,11 @@ class GameView(context: Context) : View(context) {
     private val prefs = context.getSharedPreferences("einhorn", Context.MODE_PRIVATE)
     private var showNumbers = prefs.getBoolean("numbers", false)
     private var maxSum = prefs.getInt("maxSum", 10)
+    private var theme = Theme.entries.getOrElse(prefs.getInt("theme", 0)) { Theme.UNICORN }
     private val sound = SoundFx(context).apply { enabled = prefs.getBoolean("sound", true) }
 
     // ---------------------------------------------------------------- Figuren
-    private class Sprite(val palette: Palette, var x: Float, var y: Float, var size: Float) {
+    private class Sprite(val variant: Int, var x: Float, var y: Float, var size: Float) {
         private var fx = 0f; private var fy = 0f; private var fs = 0f
         private var tx = 0f; private var ty = 0f; private var ts = 0f
         private var t0 = 0L; private var dur = 1L; private var hop = 0f
@@ -100,6 +101,7 @@ class GameView(context: Context) : View(context) {
     private val btnNumbers = RectF()
     private val btnLevel = RectF()
     private val btnNew = RectF()
+    private val btnTheme = RectF()
     private val btnSound = RectF()
     private var cell = 1f        // Symbolgröße in Feld 1/2
     private var cell3 = 1f       // Symbolgröße in Feld 3
@@ -144,11 +146,12 @@ class GameView(context: Context) : View(context) {
         playRadius = min(bottomH * 0.38f, unit * 0.22f)
         playCenter.set(r3.centerX(), bottomTop + bottomH * 0.5f)
 
-        val bs = min(bottomH * 0.55f, unit * 0.28f)
+        val bs = min(bottomH * 0.55f, unit * 0.22f)
         val by = bottomTop + (bottomH - bs) / 2
-        val bgap = (unit - 3 * bs) / 2
+        val bgap = (unit - 4 * bs) / 3
         btnNumbers.set(r1.left, by, r1.left + bs, by + bs)
-        btnLevel.set(r1.left + bs + bgap, by, r1.left + 2 * bs + bgap, by + bs)
+        btnLevel.set(btnNumbers.right + bgap, by, btnNumbers.right + bgap + bs, by + bs)
+        btnTheme.set(btnLevel.right + bgap, by, btnLevel.right + bgap + bs, by + bs)
         btnNew.set(r1.right - bs, by, r1.right, by + bs)
         val ss = top * 0.62f
         btnSound.set(m * 0.6f, (top - ss) / 2.6f, m * 0.6f + ss, (top - ss) / 2.6f + ss)
@@ -260,7 +263,7 @@ class GameView(context: Context) : View(context) {
         val now = SystemClock.uptimeMillis()
         val (p1, s1) = fieldPositions(a, r1)
         for (i in 0 until a) {
-            val sp = Sprite(PURPLE, p1[i].x, -cell, s1)
+            val sp = Sprite(0, p1[i].x, -cell, s1)
             sp.moveTo(p1[i].x, p1[i].y, s1, now, 600, delay = i * 120L)
             sp.onArrive = { sound.land() }
             field1.add(sp)
@@ -361,6 +364,11 @@ class GameView(context: Context) : View(context) {
                     prefs.edit().putInt("maxSum", maxSum).apply()
                     click(); newTask(); return true
                 }
+                if (btnTheme.contains(x, y)) {
+                    theme = Theme.entries[(theme.ordinal + 1) % Theme.entries.size]
+                    prefs.edit().putInt("theme", theme.ordinal).apply()
+                    click(); newTask(); return true
+                }
                 if (btnNew.contains(x, y)) {
                     click(); newTask(); return true
                 }
@@ -390,7 +398,7 @@ class GameView(context: Context) : View(context) {
                 }
                 // Neues Einhorn aus dem Haus holen
                 if (houseRect.contains(x, y) && field2.size < 10) {
-                    val s = Sprite(GREEN, x, y, cell * 0.95f)
+                    val s = Sprite(1, x, y, cell * 0.95f)
                     startDrag(s, x, y)
                     s.y = y - cell * 0.35f
                     dragDy = -cell * 0.35f
@@ -461,7 +469,7 @@ class GameView(context: Context) : View(context) {
         drawField(c, r1); drawField(c, r2); drawField(c, r3)
         drawOperators(c)
         drawSlots(c, now)
-        Painter.house(c, houseRect, GREEN,
+        Painter.house(c, houseRect, theme,
             if (phase == Phase.EDIT && field2.isEmpty()) (0.5f + 0.5f * sin(now / 300f)) else 0f)
         drawPlayButton(c, now)
         drawButtons(c)
@@ -471,17 +479,17 @@ class GameView(context: Context) : View(context) {
         field1.forEachIndexed { i, s ->
             var dy = 0f
             if (phase == Phase.SUCCESS) dy = -abs(sin(t * 6f + i * 0.7f)) * cell3 * 0.18f
-            Painter.unicorn(c, s.x, s.y + dy, s.size, s.palette)
+            Painter.symbol(c, theme, s.variant, s.x, s.y + dy, s.size)
         }
         field2.forEachIndexed { j, s ->
             var dy = 0f
             var ang = 0f
             if (phase == Phase.SUCCESS) dy = -abs(sin(t * 6f + (a + j) * 0.7f)) * cell3 * 0.18f
             if (phase == Phase.FAIL && j >= b) ang = sin(t * 18f) * 14f   // zu viele: wackeln
-            Painter.unicorn(c, s.x, s.y + dy, s.size, s.palette, angle = ang)
+            Painter.symbol(c, theme, s.variant, s.x, s.y + dy, s.size, angle = ang)
         }
-        for (s in leaving) Painter.unicorn(c, s.x, s.y, s.size, s.palette)
-        dragging?.let { Painter.unicorn(c, it.x, it.y, it.size * 1.1f, it.palette) }
+        for (s in leaving) Painter.symbol(c, theme, s.variant, s.x, s.y, s.size)
+        dragging?.let { Painter.symbol(c, theme, it.variant, it.x, it.y, it.size * 1.1f) }
 
         if (particles.isNotEmpty()) {
             val g = H * 1.4f
@@ -595,15 +603,15 @@ class GameView(context: Context) : View(context) {
     private fun drawSlots(c: Canvas, now: Long) {
         for (i in slots3.indices) {
             val p = slots3[i]
-            val pal = if (i < a) PURPLE else GREEN
+            val variant = if (i < a) 0 else 1
             var scale = 1f
             if (phase == Phase.FAIL && i >= a + field2.size) {
                 scale = 1f + 0.12f * sin((now - phaseStart) / 110f)   // fehlende Plätze pulsieren
             }
             paint.style = Paint.Style.FILL
-            paint.color = (pal.snout and 0x00FFFFFF) or (150 shl 24)
+            paint.color = (Painter.tint(theme, variant) and 0x00FFFFFF) or (150 shl 24)
             c.drawCircle(p.x, p.y, cell3 * 0.46f * scale, paint)
-            Painter.unicorn(c, p.x, p.y, cell3 * 0.88f * scale, pal, alpha = 120)
+            Painter.symbol(c, theme, variant, p.x, p.y, cell3 * 0.88f * scale, alpha = 120)
         }
     }
 
@@ -695,6 +703,10 @@ class GameView(context: Context) : View(context) {
         text.textSize = btnLevel.height() * 0.42f
         text.color = Color.parseColor("#2E7D32")
         c.drawText("≤$maxSum", btnLevel.centerX(), btnLevel.centerY() + text.textSize * 0.35f, text)
+
+        // Symbol wechseln: zeigt das aktuelle Symbol
+        base(btnTheme, false)
+        Painter.symbol(c, theme, 0, btnTheme.centerX(), btnTheme.centerY(), btnTheme.width() * 0.78f)
 
         // Neue Aufgabe (Kreispfeil)
         base(btnNew, false)

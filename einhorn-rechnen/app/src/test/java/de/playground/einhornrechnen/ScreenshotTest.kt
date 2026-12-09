@@ -96,4 +96,27 @@ class ScreenshotTest {
         advance(2400)
         shot(v, "7_geschafft")
     }
+
+    /** Für jedes Symbol: Aufgabe richtig lösen und vorher/nachher fotografieren. */
+    @Test
+    fun themes() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val v = activity.window.decorView.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as GameView
+        val w = v.width.toFloat(); val h = v.height.toFloat()
+        val cls = GameView::class.java
+        val themeField = cls.getDeclaredField("theme").apply { isAccessible = true }
+        val newTask = cls.getDeclaredMethod("newTask").apply { isAccessible = true }
+        for (t in Theme.entries) {
+            themeField.set(v, t)
+            newTask.invoke(v)
+            advance(1500)
+            val b = cls.getDeclaredField("b").apply { isAccessible = true }.getInt(v)
+            repeat(b) { drag(v, w * 0.5f, h * 0.82f, w * 0.5f, h * 0.4f) }
+            advance(400)
+            shot(v, "theme_${t.name.lowercase()}_a")
+            touch(v, MotionEvent.ACTION_DOWN, w * 0.80f, h * 0.83f)
+            advance(2600)
+            shot(v, "theme_${t.name.lowercase()}_b")
+        }
+    }
 }
