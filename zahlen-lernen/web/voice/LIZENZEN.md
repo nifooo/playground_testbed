@@ -1,11 +1,10 @@
 # Stimmen
 
-Die Sprachclips wurden mit freien Text-to-Speech-Modellen erzeugt
-(Skript: `zahlen-lernen/tools/make_voices.py`):
+Die Sprachclips wurden mit **Chatterbox Multilingual** (Resemble AI, MIT-Lizenz) erzeugt.
+Die Stimmen sind nicht verändert, nur die Lautstärke ist angeglichen.
 
-- **Deutsch:** Piper-Stimmen „thorsten“ (high) und „thorsten_emotional“
-  (medium, Stil „amused“) von Thorsten Müller – Lizenz **CC0**.
-- **Englisch:** Kokoro-82M, Stimme „af_heart“ – Lizenz **Apache-2.0**.
+- **Deutsch:** Die Stimme orientiert sich an einer Hörbuch-Sprecherin aus dem Datensatz
+  **CML-TTS** (Oliveira et al., CC-BY 4.0; Aufnahmen von LibriVox).
+- **Englisch:** Chatterbox-Standardstimme.
 
-Kinderstimme = Originalstimme mit Rubber Band um den Faktor 1,45 (DE)
-bzw. 1,25 (EN) nach oben verschoben.
+Erzeugung und Prüfung: siehe `zahlen-lernen/tools/`.

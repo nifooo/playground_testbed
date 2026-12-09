@@ -106,9 +106,6 @@ h1{font-size:clamp(24px,6vw,34px);line-height:1.05;margin:0;font-weight:700;flex
   </div>
   <div class="row">
    <span id="vLbl" class="vlbl">Stimme</span>
-   <div class="seg" role="group" aria-labelledby="vLbl">
-    <button id="vKid" aria-pressed="true">Kind</button><button id="vAdult" aria-pressed="false">Erwachsen</button>
-   </div>
    <button class="icon" id="vTest" aria-label="Stimme anhören"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
   </div>
   <button class="go" id="go">Los geht’s!</button>
@@ -133,16 +130,15 @@ const T={
  de:{title:'Zahlen lernen',sTitle:'Hör gut zu und tippe die richtige Zahl!',sPick:'Welche Zahlen möchtest du üben?',v10t:'leicht',v20t:'schwerer',
   go:'Los geht’s!',sNote:'Ton anschalten – die Zahl wird vorgelesen.',lTxt:'Nochmal hören',home:'Zurück zum Start',
   good:['Super!','Richtig!','Toll gemacht!','Prima!','Klasse!'],again:'Versuch es nochmal!',sayAgain:['Hoppla! Nochmal:','Ui, fast! Hör nochmal:','Nö, das nicht! Nochmal:'],
-  sayGood:['Juhu! Richtig!','Hurra! Super gemacht!','Ja! Toll!','Wow, klasse!','Jippie! Genau!'],vLbl:'Stimme',vKid:'Kind',vAdult:'Erwachsen',vTest:'Stimme anhören',hello:'Hallo! Wir lernen Zahlen! Eins, zwei, drei!',where:'Wo ist die',noVoice:'Keine Sprachausgabe gefunden – das Wort steht oben.'},
+  sayGood:['Juhu! Richtig!','Hurra! Super gemacht!','Ja! Toll!','Wow, klasse!','Jippie! Genau!'],vLbl:'Stimme anhören',vTest:'Stimme anhören',hello:'Hallo! Wir lernen Zahlen! Eins, zwei, drei!',where:'Wo ist die',noVoice:'Keine Sprachausgabe gefunden – das Wort steht oben.'},
  en:{title:'Learn numbers',sTitle:'Listen carefully and tap the right number!',sPick:'Which numbers do you want to practise?',v10t:'easy',v20t:'harder',
   go:'Let’s go!',sNote:'Turn the sound on – the number is read aloud.',lTxt:'Listen again',home:'Back to start',
   good:['Great!','Correct!','Well done!','Super!','Awesome!'],again:'Try again!',sayAgain:['Oops! Try again:','Ooh, nearly! Listen:','Not that one! Again:'],
-  sayGood:['Hooray! You got it!','Woohoo! Well done!','Yes! Awesome!','Wow, brilliant!','Yippee! That’s it!'],vLbl:'Voice',vKid:'Child',vAdult:'Grown-up',vTest:'Hear the voice',hello:'Hi! Let’s learn numbers! One, two, three!',where:'Where is',noVoice:'No speech voice found – the word is shown above.'}};
+  sayGood:['Hooray! You got it!','Woohoo! Well done!','Yes! Awesome!','Wow, brilliant!','Yippee! That’s it!'],vLbl:'Hear the voice',vTest:'Hear the voice',hello:'Hi! Let’s learn numbers! One, two, three!',where:'Where is',noVoice:'No speech voice found – the word is shown above.'}};
 const COLORS=['','b','g','p','o'];
 const $=id=>document.getElementById(id);
-let st={lang:'de',max:10,voice:'kid'};
-const VOICE={kid:{pitch:1.5,rate:1.0},adult:{pitch:1.05,rate:.85}};
-const vset=()=>VOICE[st.voice]||VOICE.kid;
+let st={lang:'de',max:10};
+const vset=()=>({pitch:1.0,rate:.9});
 const num=n=>{const w=W[st.lang][n];return w.charAt(0).toUpperCase()+w.slice(1)+'!'};
 try{Object.assign(st,JSON.parse(localStorage.getItem('zahlen-lernen')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('zahlen-lernen',JSON.stringify(st))}catch(e){}};
@@ -167,7 +163,7 @@ function stopAudio(){playToken++;if(curAudio){try{curAudio.pause()}catch(e){}cur
 // Plays the bundled voice clips one after another; falls back to the device's speech output.
 function speak(parts,after){
  stopAudio();if(synth&&!bridge)try{synth.cancel()}catch(e){}
- const tok=playToken,dir='voice/'+st.lang+'-'+(st.voice==='adult'?'adult':'kid')+'/';
+ const tok=playToken,dir='voice/'+st.lang+'/';
  const b=$('listen');b.classList.add('talk');
  let done=false,i=0;
  const end=()=>{if(done)return;done=true;b.classList.remove('talk');after&&after()};
@@ -209,9 +205,8 @@ function say(text,after){
 function texts(){
  const t=T[st.lang];
  document.documentElement.lang=st.lang;document.title=t.title;
- for(const k of['title','sTitle','sPick','v10t','v20t','go','sNote','lTxt','vLbl','vKid','vAdult'])$(k).textContent=t[k];
+ for(const k of['title','sTitle','sPick','v10t','v20t','go','sNote','lTxt','vLbl'])$(k).textContent=t[k];
  $('vTest').setAttribute('aria-label',t.vTest);
- $('vKid').setAttribute('aria-pressed',st.voice==='kid');$('vAdult').setAttribute('aria-pressed',st.voice!=='kid');
  $('home').setAttribute('aria-label',t.home);
  $('lDe').setAttribute('aria-pressed',st.lang==='de');$('lEn').setAttribute('aria-pressed',st.lang==='en');
  $('v10').setAttribute('aria-pressed',st.max===10);$('v20').setAttribute('aria-pressed',st.max===20);
@@ -251,8 +246,6 @@ $('blocks').addEventListener('click',e=>{const b=e.target.closest('.blk');if(b)p
 $('listen').addEventListener('click',()=>speak([nPart(target)]));
 $('lDe').addEventListener('click',()=>{showWordAlways=false;st.lang='de';save();texts();if(!$('game').classList.contains('hide'))speak([nPart(target)])});
 $('lEn').addEventListener('click',()=>{showWordAlways=false;st.lang='en';save();texts();if(!$('game').classList.contains('hide'))speak([nPart(target)])});
-$('vKid').addEventListener('click',()=>{st.voice='kid';save();texts();sayHello()});
-$('vAdult').addEventListener('click',()=>{st.voice='adult';save();texts();sayHello()});
 $('vTest').addEventListener('click',sayHello);
 $('v10').addEventListener('click',()=>{st.max=10;save();texts()});
 $('v20').addEventListener('click',()=>{st.max=20;save();texts()});
