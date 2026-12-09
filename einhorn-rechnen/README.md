@@ -1,0 +1,39 @@
+# Einhorn-Rechnen (Android)
+
+Kleine Rechen-App für Kinder: **[Feld 1] + [Feld 2] = [Feld 3]** auf drei grünen Wiesen.
+
+- **Feld 1** zeigt lila Einhörner (Würfelbild, 1–5).
+- **Feld 2** ist leer. Darunter steht ein **Haus** mit einem grünen Einhorn –
+  das Kind zieht so viele grüne Einhörner heraus, wie fehlen. Zurück ins Haus ziehen nimmt eins weg.
+- **Feld 3** zeigt die Summe als blasse Platzhalter (Zehnerfeld: erst lila, dann grün).
+- **▶ Play** unter Feld 3: alle Einhörner hüpfen auf ihre Plätze in Feld 3.
+  - Richtig → Sterne, die Einhörner hüpfen, der Knopf wird zum **→** (nächste Aufgabe).
+  - Zu wenig → die leeren Plätze pulsieren; zu viele → die überzähligen wackeln.
+    Danach laufen alle zurück und das Kind kann korrigieren.
+
+Knöpfe unten links:
+
+| Knopf | Funktion |
+|---|---|
+| **123** | Zahlen über den Feldern an/aus (Anzahl je Feld; Feld 2 zählt live mit) |
+| **≤10 / ≤5** | Zahlenraum umschalten |
+| **↻** | neue Aufgabe |
+
+Einstellungen werden gespeichert. Die App braucht keine Berechtigungen und keine Bilddateien –
+alles wird mit Canvas gezeichnet (`Painter.kt`), die Spiellogik steckt in `GameView.kt`.
+
+## Bauen
+
+```bash
+./gradlew assembleRelease     # -> app/build/outputs/apk/release/app-release.apk
+```
+
+Der Release-Build ist mit dem Debug-Schlüssel signiert, damit er sich direkt installieren lässt
+(„Installation aus unbekannten Quellen“ erlauben). Bei jedem Push baut außerdem der
+GitHub-Workflow *Einhorn-Rechnen APK* die APK und hängt sie als Artefakt an.
+
+Optional rendert `ScreenshotTest` (Robolectric) Screenshots nach `app/build/shots/`:
+
+```bash
+./gradlew testReleaseUnitTest
+```
