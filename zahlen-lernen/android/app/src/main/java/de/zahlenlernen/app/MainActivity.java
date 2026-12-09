@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
@@ -12,7 +13,10 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Zeigt das Zahlen-Lernspiel (assets/index.html) in einer WebView und
@@ -25,6 +29,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private volatile boolean ready = false;
     private volatile boolean failed = false;
     private String pendingText, pendingLang, pendingId;
+    private float pendingPitch = 1f, pendingRate = 1f;
+    private final Map<String, Voice> bestVoice = new HashMap<>();
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -62,8 +68,6 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             if (id != null) done(id);
             return;
         }
-        tts.setSpeechRate(0.85f);
-        tts.setPitch(1.1f);
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             @Override public void onStart(String id) { }
             @Override public void onDone(String id) { done(id); }
@@ -72,21 +76,57 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         });
         ready = true;
         String text, lang, id;
+        float pitch, rate;
         synchronized (this) {
             text = pendingText; lang = pendingLang; id = pendingId;
+            pitch = pendingPitch; rate = pendingRate;
             pendingText = pendingLang = pendingId = null;
         }
-        if (text != null && !speakNow(text, lang, id)) {
+        if (text != null && !speakNow(text, lang, id, pitch, rate)) {
             runJs("window.__ttsFail&&window.__ttsFail()");
             done(id);
         }
     }
 
-    private boolean speakNow(String text, String lang, String id) {
-        Locale loc = "en".equals(lang) ? Locale.US : Locale.GERMANY;
-        int r = tts.setLanguage(loc);
-        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) return false;
+    private boolean speakNow(String text, String lang, String id, float pitch, float rate) {
+        boolean en = "en".equals(lang);
+        Voice v = findVoice(en ? "en" : "de", en ? new String[]{"AU", "GB", "US"} : new String[]{"DE", "AT", "CH"});
+        boolean set = false;
+        if (v != null) {
+            try { set = tts.setVoice(v) == TextToSpeech.SUCCESS; } catch (Exception ignored) { }
+        }
+        if (!set) {
+            int r = tts.setLanguage(en ? Locale.US : Locale.GERMANY);
+            if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) return false;
+        }
+        tts.setPitch(pitch);
+        tts.setSpeechRate(rate);
         return tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.SUCCESS;
+    }
+
+    /** Beste installierte Stimme: Wunschland zuerst, dann Qualität, offline vor online. */
+    private Voice findVoice(String language, String[] countries) {
+        if (bestVoice.containsKey(language)) return bestVoice.get(language);
+        Voice best = null;
+        int bestScore = Integer.MIN_VALUE;
+        Set<Voice> all = null;
+        try { all = tts.getVoices(); } catch (Exception ignored) { }
+        if (all != null) {
+            for (Voice v : all) {
+                Locale l = v.getLocale();
+                if (l == null || !language.equals(l.getLanguage())) continue;
+                Set<String> f = v.getFeatures();
+                if (f != null && f.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
+                int score = v.getQuality();
+                if (v.isNetworkConnectionRequired()) score -= 150;
+                for (int i = 0; i < countries.length; i++) {
+                    if (countries[i].equalsIgnoreCase(l.getCountry())) { score += 1000 - i * 100; break; }
+                }
+                if (score > bestScore) { bestScore = score; best = v; }
+            }
+        }
+        bestVoice.put(language, best);
+        return best;
     }
 
     private void done(String id) {
@@ -101,15 +141,18 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
     private class Bridge {
         @JavascriptInterface
-        public boolean speak(String text, String lang, String id) {
+        public boolean speak(String text, String lang, String id, double pitch, double rate) {
             if (failed) return false;
+            float p = (float) Math.max(0.5, Math.min(2.0, pitch));
+            float r = (float) Math.max(0.5, Math.min(2.0, rate));
             if (!ready) {
                 synchronized (MainActivity.this) {
                     pendingText = text; pendingLang = lang; pendingId = id;
+                    pendingPitch = p; pendingRate = r;
                 }
                 return true;
             }
-            return speakNow(text, lang, id);
+            return speakNow(text, lang, id, p, r);
         }
     }
 

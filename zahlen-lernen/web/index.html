@@ -50,6 +50,7 @@ h1{font-size:clamp(24px,6vw,34px);line-height:1.05;margin:0;font-weight:700;flex
 .go{background:var(--ok);color:#fff;font-weight:700;font-size:24px;min-height:64px;border-radius:20px;box-shadow:0 6px 0 #1f7a37}
 .go:active{transform:translateY(4px);box-shadow:0 2px 0 #1f7a37}
 .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.vlbl{font-weight:600;font-size:18px}
 
 /* game */
 .game{flex:1;display:flex;flex-direction:column;gap:clamp(18px,4vh,34px);padding-top:clamp(14px,4vh,40px)}
@@ -103,6 +104,13 @@ h1{font-size:clamp(24px,6vw,34px);line-height:1.05;margin:0;font-weight:700;flex
    <button class="lvl" id="v10" aria-pressed="true"><b>1–10</b><span id="v10t">leicht</span></button>
    <button class="lvl" id="v20" aria-pressed="false"><b>1–20</b><span id="v20t">schwerer</span></button>
   </div>
+  <div class="row">
+   <span id="vLbl" class="vlbl">Stimme</span>
+   <div class="seg" role="group" aria-labelledby="vLbl">
+    <button id="vKid" aria-pressed="true">Kind</button><button id="vAdult" aria-pressed="false">Erwachsen</button>
+   </div>
+   <button class="icon" id="vTest" aria-label="Stimme anhören"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+  </div>
   <button class="go" id="go">Los geht’s!</button>
   <p class="note" id="sNote">Ton anschalten – die Zahl wird vorgelesen.</p>
  </section>
@@ -124,15 +132,19 @@ const W={
 const T={
  de:{title:'Zahlen lernen',sTitle:'Hör gut zu und tippe die richtige Zahl!',sPick:'Welche Zahlen möchtest du üben?',v10t:'leicht',v20t:'schwerer',
   go:'Los geht’s!',sNote:'Ton anschalten – die Zahl wird vorgelesen.',lTxt:'Nochmal hören',home:'Zurück zum Start',
-  good:['Super!','Richtig!','Toll gemacht!','Prima!','Klasse!'],again:'Versuch es nochmal!',
-  sayGood:['Super!','Richtig!','Toll!'],where:'Wo ist die',noVoice:'Keine Sprachausgabe gefunden – das Wort steht oben.'},
+  good:['Super!','Richtig!','Toll gemacht!','Prima!','Klasse!'],again:'Versuch es nochmal!',sayAgain:['Hoppla! Nochmal:','Ui, fast! Hör nochmal:','Nö, das nicht! Nochmal:'],
+  sayGood:['Juhu! Richtig!','Hurra! Super gemacht!','Jaaa! Toll!','Wow, klasse!','Yippie! Genau!'],vLbl:'Stimme',vKid:'Kind',vAdult:'Erwachsen',vTest:'Stimme anhören',hello:'Hallo! Wir lernen Zahlen! Eins, zwei, drei!',where:'Wo ist die',noVoice:'Keine Sprachausgabe gefunden – das Wort steht oben.'},
  en:{title:'Learn numbers',sTitle:'Listen carefully and tap the right number!',sPick:'Which numbers do you want to practise?',v10t:'easy',v20t:'harder',
   go:'Let’s go!',sNote:'Turn the sound on – the number is read aloud.',lTxt:'Listen again',home:'Back to start',
-  good:['Great!','Correct!','Well done!','Super!','Awesome!'],again:'Try again!',
-  sayGood:['Great!','Correct!','Well done!'],where:'Where is',noVoice:'No speech voice found – the word is shown above.'}};
+  good:['Great!','Correct!','Well done!','Super!','Awesome!'],again:'Try again!',sayAgain:['Oops! Try again:','Ooh, nearly! Listen:','Not that one! Again:'],
+  sayGood:['Hooray! You got it!','Woohoo! Well done!','Yes! Awesome!','Wow, brilliant!','Yippee! That’s it!'],vLbl:'Voice',vKid:'Child',vAdult:'Grown-up',vTest:'Hear the voice',hello:'Hi! Let’s learn numbers! One, two, three!',where:'Where is',noVoice:'No speech voice found – the word is shown above.'}};
 const COLORS=['','b','g','p','o'];
 const $=id=>document.getElementById(id);
-let st={lang:'de',max:10};
+let st={lang:'de',max:10,voice:'kid'};
+const VOICE={kid:{pitch:1.5,rate:1.0},adult:{pitch:1.05,rate:.85}};
+const vset=()=>VOICE[st.voice]||VOICE.kid;
+const pickOne=a=>a[Math.floor(Math.random()*a.length)];
+const num=n=>{const w=W[st.lang][n];return w.charAt(0).toUpperCase()+w.slice(1)+'!'};
 try{Object.assign(st,JSON.parse(localStorage.getItem('zahlen-lernen')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('zahlen-lernen',JSON.stringify(st))}catch(e){}};
 let target=0,last=0,choices=[],tries=0,ok=0,rounds=0,streak=0,locked=false,timer=0;
@@ -148,7 +160,7 @@ if(synth&&!bridge){loadVoices();try{synth.onvoiceschanged=loadVoices}catch(e){}}
 function voiceFor(lang){
  const p=lang==='de'?'de':'en';
  const list=voices.filter(v=>(v.lang||'').toLowerCase().replace('_','-').startsWith(p));
- const pref=lang==='de'?['de-de']:['en-us','en-gb'];
+ const pref=lang==='de'?['de-de','de-at','de-ch']:['en-au','en-gb','en-us'];
  for(const code of pref){const v=list.find(v=>v.lang.toLowerCase().replace('_','-')===code&&v.localService)||list.find(v=>v.lang.toLowerCase().replace('_','-')===code);if(v)return v}
  return list[0]||null}
 function say(text,after){
@@ -157,7 +169,7 @@ function say(text,after){
   const b=$('listen');b.classList.add('talk');
   let done=false;const end=()=>{if(done)return;done=true;b.classList.remove('talk');after&&after()};
   const id='u'+(++cbN);cbs[id]=end;setTimeout(end,4000);
-  let ok=false;try{ok=bridge.speak(text,st.lang,id)}catch(e){}
+  let ok=false;try{ok=bridge.speak(text,st.lang,id,vset().pitch,vset().rate)}catch(e){}
   if(!ok){showWordAlways=true;showWord()}
   return ok}
  try{
@@ -165,7 +177,7 @@ function say(text,after){
   const u=new SpeechSynthesisUtterance(text);
   u.lang=st.lang==='de'?'de-DE':'en-US';
   const v=voiceFor(st.lang);if(v)u.voice=v;
-  u.rate=.85;u.pitch=1.1;
+  u.rate=vset().rate;u.pitch=vset().pitch;
   const b=$('listen');b.classList.add('talk');
   let done=false;const end=()=>{if(done)return;done=true;b.classList.remove('talk');after&&after()};
   u.onend=end;u.onerror=end;setTimeout(end,4000);
@@ -175,7 +187,9 @@ function say(text,after){
 function texts(){
  const t=T[st.lang];
  document.documentElement.lang=st.lang;document.title=t.title;
- for(const k of['title','sTitle','sPick','v10t','v20t','go','sNote','lTxt'])$(k).textContent=t[k];
+ for(const k of['title','sTitle','sPick','v10t','v20t','go','sNote','lTxt','vLbl','vKid','vAdult'])$(k).textContent=t[k];
+ $('vTest').setAttribute('aria-label',t.vTest);
+ $('vKid').setAttribute('aria-pressed',st.voice==='kid');$('vAdult').setAttribute('aria-pressed',st.voice!=='kid');
  $('home').setAttribute('aria-label',t.home);
  $('lDe').setAttribute('aria-pressed',st.lang==='de');$('lEn').setAttribute('aria-pressed',st.lang==='en');
  $('v10').setAttribute('aria-pressed',st.max===10);$('v20').setAttribute('aria-pressed',st.max===20);
@@ -193,7 +207,7 @@ function newRound(){
  const cols=[...COLORS].sort(()=>Math.random()-.5);
  $('blocks').innerHTML=choices.map((n,i)=>'<button class="blk '+cols[i]+'" data-n="'+n+'" aria-label="'+n+'">'+n+'</button>').join('');
  $('msg').textContent='';$('msg').className='msg';showWord();
- say(W[st.lang][target])}
+ say(num(target))}
 function pick(btn){
  if(locked||btn.classList.contains('no'))return;
  const n=+btn.dataset.n,t=T[st.lang];
@@ -204,17 +218,20 @@ function pick(btn){
   const g=t.good[Math.floor(Math.random()*t.good.length)];
   $('msg').textContent=g;$('msg').className='msg good';$('word').textContent=W[st.lang][target];
   let moved=false;const next=()=>{if(moved)return;moved=true;timer=setTimeout(newRound,700)};
-  say(W[st.lang][target]+'. '+t.sayGood[Math.floor(Math.random()*t.sayGood.length)],next);
+  say(pickOne(t.sayGood)+' '+num(target),next);
   setTimeout(next,3200)
  }else{
   tries++;btn.classList.add('no');
   $('msg').textContent=t.again;$('msg').className='msg';
-  say(t.again+' '+W[st.lang][target])}}
+  say(pickOne(t.sayAgain)+' '+num(target))}}
 
 $('blocks').addEventListener('click',e=>{const b=e.target.closest('.blk');if(b)pick(b)});
-$('listen').addEventListener('click',()=>{if(!say(W[st.lang][target]))showWord()});
-$('lDe').addEventListener('click',()=>{showWordAlways=false;st.lang='de';save();texts();if(!$('game').classList.contains('hide'))say(W.de[target])});
-$('lEn').addEventListener('click',()=>{showWordAlways=false;st.lang='en';save();texts();if(!$('game').classList.contains('hide'))say(W.en[target])});
+$('listen').addEventListener('click',()=>{if(!say(num(target)))showWord()});
+$('lDe').addEventListener('click',()=>{showWordAlways=false;st.lang='de';save();texts();if(!$('game').classList.contains('hide'))say(num(target))});
+$('lEn').addEventListener('click',()=>{showWordAlways=false;st.lang='en';save();texts();if(!$('game').classList.contains('hide'))say(num(target))});
+$('vKid').addEventListener('click',()=>{st.voice='kid';save();texts();say(T[st.lang].hello)});
+$('vAdult').addEventListener('click',()=>{st.voice='adult';save();texts();say(T[st.lang].hello)});
+$('vTest').addEventListener('click',()=>say(T[st.lang].hello));
 $('v10').addEventListener('click',()=>{st.max=10;save();texts()});
 $('v20').addEventListener('click',()=>{st.max=20;save();texts()});
 $('go').addEventListener('click',()=>{
