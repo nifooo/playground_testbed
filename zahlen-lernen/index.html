@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffd447">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Zahlen lernen</title>
+<meta name="claude:search" content="Ein Lernspiel für Kinder: Eine Stimme sagt eine Zahl, auf Deutsch oder Englisch, und das Kind tippt unter drei bunten Holzklötzen den richtigen an. Am Anfang wählt man den Zahlenraum 1 bis 10 oder 1 bis 20. Fröhliches, sonnengelbes Spielzeug-Design für Handy und Tablet, ähnlich einer Zahlen-Hörübung oder einem Lernquiz.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, playful, encouraging – for small children, big and simple.
+   IDEA: wooden toy number blocks on a sunny play mat.
+   PICTURE: three chunky painted blocks with lit tops and side shadows, the game itself.
+   COLOUR and TYPE: sunflower yellow ground, blocks in tomato, sky, leaf; Fredoka rounded.
+   LAYOUT: slim top bar, big "listen" button, three blocks filling the width; start sheet before. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffd447,#1c2342);--bg2:light-dark(#ffc928,#151a33);
+ --ink:light-dark(#3a2410,#fff6dc);--soft:light-dark(#7a5520,#b9bfe0);
+ --card:light-dark(#fffaf0,#273055);--line:light-dark(#e9b425,#323c69);
+ --ok:#2fa84f;--bad:#e0473a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0%,var(--bg) 40%,var(--bg2));color:var(--ink);
+ font:17px/1.4 Fredoka,"Trebuchet MS",system-ui,sans-serif;overflow-x:clip;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-action:manipulation}
+button:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+.app{max-width:760px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:12px max(4vw,14px) 20px}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:clamp(24px,6vw,34px);line-height:1.05;margin:0;font-weight:700;flex:1}
+.seg{display:inline-flex;background:var(--card);border-radius:999px;padding:4px;box-shadow:0 3px 0 var(--line)}
+.seg button{min-width:52px;min-height:44px;padding:0 14px;border-radius:999px;font-weight:600;font-size:17px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.icon{width:48px;height:48px;border-radius:50%;background:var(--card);display:grid;place-items:center;box-shadow:0 3px 0 var(--line)}
+.icon svg{width:24px;height:24px}
+.hide{display:none!important}
+
+/* start sheet */
+.start{flex:1;display:flex;flex-direction:column;justify-content:center;gap:22px;padding:20px 0}
+.start h2{font-size:clamp(28px,7vw,44px);line-height:1.05;margin:0;text-wrap:balance}
+.start p{margin:0;color:var(--soft);font-size:17px}
+.levels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.lvl{background:var(--card);border-radius:22px;padding:18px 14px;text-align:center;box-shadow:0 6px 0 var(--line);border:4px solid transparent;transition:transform .15s}
+.lvl b{display:block;font-size:clamp(34px,10vw,56px);line-height:1}
+.lvl span{color:var(--soft);font-size:15px}
+.lvl[aria-pressed=true]{border-color:var(--ink);transform:translateY(-3px)}
+.go{background:var(--ok);color:#fff;font-weight:700;font-size:24px;min-height:64px;border-radius:20px;box-shadow:0 6px 0 #1f7a37}
+.go:active{transform:translateY(4px);box-shadow:0 2px 0 #1f7a37}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+
+/* game */
+.game{flex:1;display:flex;flex-direction:column;gap:clamp(18px,4vh,34px);padding-top:clamp(14px,4vh,40px)}
+.score{display:flex;gap:10px;align-items:center;font-weight:600;font-size:18px}
+.stars{display:flex;gap:3px;flex-wrap:wrap}
+.stars svg{width:22px;height:22px}
+.listen{align-self:center;display:flex;align-items:center;gap:14px;background:var(--card);border-radius:999px;
+ padding:12px 26px 12px 14px;min-height:72px;font-size:22px;font-weight:600;box-shadow:0 6px 0 var(--line)}
+.listen i{width:52px;height:52px;border-radius:50%;background:var(--ink);display:grid;place-items:center}
+.listen i svg{width:28px;height:28px;fill:var(--card)}
+.listen:active{transform:translateY(4px);box-shadow:0 2px 0 var(--line)}
+.listen.talk i{animation:pulse .6s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scale(1.12)}}
+.word{text-align:center;font-size:20px;color:var(--soft);min-height:28px;margin:-8px 0 0}
+.blocks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,4vw,28px);padding:0 4px}
+.blk{--c:#e8503f;--d:#b6342a;aspect-ratio:1;border-radius:clamp(14px,3vw,24px);position:relative;
+ background:linear-gradient(160deg,color-mix(in srgb,var(--c) 70%,#fff) 0 12%,var(--c) 30%);
+ box-shadow:inset 0 -8px 0 rgba(0,0,0,.12),0 clamp(8px,2vw,14px) 0 var(--d),0 18px 26px rgba(60,30,0,.25);
+ color:#fff;font-weight:700;font-size:clamp(52px,17vw,120px);line-height:1;display:grid;place-items:center;
+ text-shadow:0 4px 0 var(--d);transition:transform .12s,opacity .3s,filter .3s}
+.blk::after{content:"";position:absolute;inset:10% 10% auto;height:14%;border-radius:999px;background:rgba(255,255,255,.28)}
+.blk:active{transform:translateY(6px)}
+.blk.b{--c:#3c8be0;--d:#25609f}.blk.g{--c:#3fae55;--d:#287a3a}.blk.p{--c:#9a62d6;--d:#6c3fa0}.blk.o{--c:#f08a24;--d:#b5610f}
+.blk.no{opacity:.35;filter:grayscale(.8);animation:shake .4s}
+.blk.yes{animation:hop .6s ease-out;outline:6px solid var(--ok);outline-offset:6px}
+@keyframes shake{25%{transform:translateX(-10px)}50%{transform:translateX(10px)}75%{transform:translateX(-6px)}}
+@keyframes hop{30%{transform:translateY(-26px) rotate(-4deg)}60%{transform:translateY(0) rotate(2deg)}}
+.msg{text-align:center;font-size:clamp(24px,6vw,34px);font-weight:700;min-height:44px;margin:0}
+.msg.good{color:var(--ok)}
+:root:not([data-theme=light]) .msg.good{color:light-dark(var(--ok),#7be39a)}
+.note{text-align:center;color:var(--soft);font-size:14px;margin-top:auto;padding-top:20px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+ <header>
+  <h1 id="title">Zahlen lernen</h1>
+  <div class="seg" role="group" aria-label="Sprache">
+   <button id="lDe" aria-pressed="true">DE</button><button id="lEn" aria-pressed="false">EN</button>
+  </div>
+  <button class="icon hide" id="home" aria-label="Zurück zum Start">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>
+  </button>
+ </header>
+
+ <section class="start" id="start">
+  <h2 id="sTitle">Hör gut zu und tippe die richtige Zahl!</h2>
+  <p id="sPick">Welche Zahlen möchtest du üben?</p>
+  <div class="levels">
+   <button class="lvl" id="v10" aria-pressed="true"><b>1–10</b><span id="v10t">leicht</span></button>
+   <button class="lvl" id="v20" aria-pressed="false"><b>1–20</b><span id="v20t">schwerer</span></button>
+  </div>
+  <button class="go" id="go">Los geht’s!</button>
+  <p class="note" id="sNote">Ton anschalten – die Zahl wird vorgelesen.</p>
+ </section>
+
+ <section class="game hide" id="game">
+  <div class="score"><span id="pts">0 / 0</span><div class="stars" id="stars"></div></div>
+  <button class="listen" id="listen"><i><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="stroke:var(--card)"/></svg></i><span id="lTxt">Nochmal hören</span></button>
+  <p class="word" id="word"></p>
+  <div class="blocks" id="blocks"></div>
+  <p class="msg" id="msg" aria-live="polite"></p>
+ </section>
+</div>
+
+<script>
+{
+const W={
+ de:['null','eins','zwei','drei','vier','fünf','sechs','sieben','acht','neun','zehn','elf','zwölf','dreizehn','vierzehn','fünfzehn','sechzehn','siebzehn','achtzehn','neunzehn','zwanzig'],
+ en:['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty']};
+const T={
+ de:{title:'Zahlen lernen',sTitle:'Hör gut zu und tippe die richtige Zahl!',sPick:'Welche Zahlen möchtest du üben?',v10t:'leicht',v20t:'schwerer',
+  go:'Los geht’s!',sNote:'Ton anschalten – die Zahl wird vorgelesen.',lTxt:'Nochmal hören',home:'Zurück zum Start',
+  good:['Super!','Richtig!','Toll gemacht!','Prima!','Klasse!'],again:'Versuch es nochmal!',
+  sayGood:['Super!','Richtig!','Toll!'],where:'Wo ist die',noVoice:'Keine Sprachausgabe gefunden – das Wort steht oben.'},
+ en:{title:'Learn numbers',sTitle:'Listen carefully and tap the right number!',sPick:'Which numbers do you want to practise?',v10t:'easy',v20t:'harder',
+  go:'Let’s go!',sNote:'Turn the sound on – the number is read aloud.',lTxt:'Listen again',home:'Back to start',
+  good:['Great!','Correct!','Well done!','Super!','Awesome!'],again:'Try again!',
+  sayGood:['Great!','Correct!','Well done!'],where:'Where is',noVoice:'No speech voice found – the word is shown above.'}};
+const COLORS=['','b','g','p','o'];
+const $=id=>document.getElementById(id);
+let st={lang:'de',max:10};
+try{Object.assign(st,JSON.parse(localStorage.getItem('zahlen-lernen')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('zahlen-lernen',JSON.stringify(st))}catch(e){}};
+let target=0,last=0,choices=[],tries=0,ok=0,rounds=0,streak=0,locked=false,timer=0;
+
+const synth=window.speechSynthesis;
+const hasSpeech=!!(synth&&window.SpeechSynthesisUtterance);
+let voices=[];
+const loadVoices=()=>{try{voices=synth.getVoices()||[]}catch(e){voices=[]}};
+if(hasSpeech){loadVoices();synth.onvoiceschanged=loadVoices}
+function voiceFor(lang){
+ const p=lang==='de'?'de':'en';
+ const list=voices.filter(v=>(v.lang||'').toLowerCase().replace('_','-').startsWith(p));
+ const pref=lang==='de'?['de-de']:['en-us','en-gb'];
+ for(const code of pref){const v=list.find(v=>v.lang.toLowerCase().replace('_','-')===code&&v.localService)||list.find(v=>v.lang.toLowerCase().replace('_','-')===code);if(v)return v}
+ return list[0]||null}
+function say(text,after){
+ if(!hasSpeech){after&&after();return false}
+ try{
+  synth.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang=st.lang==='de'?'de-DE':'en-US';
+  const v=voiceFor(st.lang);if(v)u.voice=v;
+  u.rate=.85;u.pitch=1.1;
+  const b=$('listen');b.classList.add('talk');
+  let done=false;const end=()=>{if(done)return;done=true;b.classList.remove('talk');after&&after()};
+  u.onend=end;u.onerror=end;setTimeout(end,4000);
+  synth.speak(u);return true
+ }catch(e){after&&after();return false}}
+
+function texts(){
+ const t=T[st.lang];
+ document.documentElement.lang=st.lang;document.title=t.title;
+ for(const k of['title','sTitle','sPick','v10t','v20t','go','sNote','lTxt'])$(k).textContent=t[k];
+ $('home').setAttribute('aria-label',t.home);
+ $('lDe').setAttribute('aria-pressed',st.lang==='de');$('lEn').setAttribute('aria-pressed',st.lang==='en');
+ $('v10').setAttribute('aria-pressed',st.max===10);$('v20').setAttribute('aria-pressed',st.max===20);
+ if(!$('game').classList.contains('hide'))showWord()}
+function showWord(){$('word').textContent=hasSpeech?'':W[st.lang][target]}
+const star='<svg viewBox="0 0 24 24"><path d="M12 2l3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8 5.7 21.4l1.5-7.1L1.8 9.4 9 8.6z" fill="#ffb400" stroke="#a86a00" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+function score(){$('pts').textContent=ok+' / '+rounds;$('stars').innerHTML=star.repeat(Math.min(streak,10))}
+const rnd=n=>1+Math.floor(Math.random()*n);
+function newRound(){
+ clearTimeout(timer);locked=false;tries=0;
+ do{target=rnd(st.max)}while(target===last&&st.max>1);last=target;
+ const s=new Set([target]);while(s.size<3)s.add(rnd(st.max));
+ choices=[...s].sort(()=>Math.random()-.5);
+ const cols=[...COLORS].sort(()=>Math.random()-.5);
+ $('blocks').innerHTML=choices.map((n,i)=>'<button class="blk '+cols[i]+'" data-n="'+n+'" aria-label="'+n+'">'+n+'</button>').join('');
+ $('msg').textContent='';$('msg').className='msg';showWord();
+ say(W[st.lang][target])}
+function pick(btn){
+ if(locked||btn.classList.contains('no'))return;
+ const n=+btn.dataset.n,t=T[st.lang];
+ if(n===target){
+  locked=true;if(tries===0){ok++;streak++}else streak=0;rounds++;score();
+  btn.classList.add('yes');
+  for(const b of $('blocks').children)if(b!==btn)b.style.opacity=.35;
+  const g=t.good[Math.floor(Math.random()*t.good.length)];
+  $('msg').textContent=g;$('msg').className='msg good';$('word').textContent=W[st.lang][target];
+  let moved=false;const next=()=>{if(moved)return;moved=true;timer=setTimeout(newRound,700)};
+  say(W[st.lang][target]+'. '+t.sayGood[Math.floor(Math.random()*t.sayGood.length)],next);
+  setTimeout(next,3200)
+ }else{
+  tries++;btn.classList.add('no');
+  $('msg').textContent=t.again;$('msg').className='msg';
+  say(t.again+' '+W[st.lang][target])}}
+
+$('blocks').addEventListener('click',e=>{const b=e.target.closest('.blk');if(b)pick(b)});
+$('listen').addEventListener('click',()=>{if(!say(W[st.lang][target]))showWord()});
+$('lDe').addEventListener('click',()=>{st.lang='de';save();texts();if(!$('game').classList.contains('hide'))say(W.de[target])});
+$('lEn').addEventListener('click',()=>{st.lang='en';save();texts();if(!$('game').classList.contains('hide'))say(W.en[target])});
+$('v10').addEventListener('click',()=>{st.max=10;save();texts()});
+$('v20').addEventListener('click',()=>{st.max=20;save();texts()});
+$('go').addEventListener('click',()=>{
+ ok=0;rounds=0;streak=0;score();
+ $('start').classList.add('hide');$('game').classList.remove('hide');$('home').classList.remove('hide');
+ newRound();
+ if(!hasSpeech)$('msg').textContent=T[st.lang].noVoice});
+$('home').addEventListener('click',()=>{
+ clearTimeout(timer);if(hasSpeech)try{synth.cancel()}catch(e){}
+ $('game').classList.add('hide');$('start').classList.remove('hide');$('home').classList.add('hide')});
+texts();
+}
+</script>
+</body>
+</html>
