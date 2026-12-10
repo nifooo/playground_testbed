@@ -9,8 +9,14 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.playground.rezepte.data.RecipeStore
+import de.playground.rezepte.data.writeShoppingPdf
+import de.playground.rezepte.data.writeWeekPdf
+import de.playground.rezepte.model.Category
 import de.playground.rezepte.model.Recipe
+import de.playground.rezepte.model.ShoppingItem
+import de.playground.rezepte.model.WeekPlan
 import de.playground.rezepte.parse.RecipeParser
+import de.playground.rezepte.parse.ShoppingCategorizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -18,11 +24,21 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 sealed interface Screen {
-    data object List : Screen
+    /** Startseite mit den Reitern Rezepte / Wochenplan / Einkaufsliste. */
+    data object Home : Screen
     data object Import : Screen
     /** Bildauswahl – für einen neuen Entwurf (recipeId == null) oder ein gespeichertes Rezept. */
     data class PickImage(val recipeId: String?) : Screen
     data class Detail(val recipeId: String) : Screen
+}
+
+enum class Tab(val label: String) { RECIPES("Rezepte"), WEEK("Wochenplan"), SHOPPING("Einkauf") }
+
+/** Was als PDF exportiert wird. */
+sealed interface PdfDoc {
+    data class OfRecipe(val recipeId: String) : PdfDoc
+    data object Week : PdfDoc
+    data object Shopping : PdfDoc
 }
 
 sealed interface ImportState {
@@ -38,8 +54,16 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
     var recipes by mutableStateOf<List<Recipe>>(emptyList())
         private set
 
-    private val backStack = mutableStateListOf<Screen>(Screen.List)
+    private val backStack = mutableStateListOf<Screen>(Screen.Home)
     val screen: Screen get() = backStack.last()
+
+    var tab by mutableStateOf(Tab.RECIPES)
+
+    var weekPlan by mutableStateOf(WeekPlan())
+        private set
+
+    var shopping by mutableStateOf<List<ShoppingItem>>(emptyList())
+        private set
 
     var urlInput by mutableStateOf("")
     var importState by mutableStateOf<ImportState>(ImportState.Idle)
@@ -60,6 +84,8 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             recipes = withContext(Dispatchers.IO) { store.load() }.sortedByDescending { it.createdAt }
+            weekPlan = withContext(Dispatchers.IO) { store.loadPlan() }
+            shopping = withContext(Dispatchers.IO) { store.loadShopping() }
         }
     }
 
@@ -70,7 +96,13 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun back(): Boolean {
-        if (backStack.size <= 1) return false
+        if (backStack.size <= 1) {
+            if (tab != Tab.RECIPES) {
+                tab = Tab.RECIPES
+                return true
+            }
+            return false
+        }
         val leaving = backStack.removeAt(backStack.lastIndex)
         if (leaving is Screen.Import) cancelImport()
         return true
@@ -85,7 +117,7 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
         val url = RecipeStore.extractUrl(text) ?: return
         urlInput = url
         backStack.clear()
-        backStack.add(Screen.List)
+        backStack.add(Screen.Home)
         backStack.add(Screen.Import)
         startImport()
     }
@@ -154,7 +186,7 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
                 persist(listOf(saved) + recipes)
                 draft = null
                 urlInput = ""
-                backStack.retainAll { it == Screen.List }
+                backStack.retainAll { it == Screen.Home }
                 backStack.add(Screen.Detail(id))
             } else {
                 persist(recipes.map { if (it.id == id) updated else it })
@@ -169,14 +201,29 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
     /** Kurze Meldung für die Snackbar (z. B. "PDF gespeichert"). */
     var message by mutableStateOf<String?>(null)
 
+    fun pdfFileName(doc: PdfDoc): String = when (doc) {
+        is PdfDoc.OfRecipe -> RecipeStore.pdfFileName(recipe(doc.recipeId)?.title ?: "Rezept")
+        PdfDoc.Week -> "Wochenplan.pdf"
+        PdfDoc.Shopping -> "Einkaufsliste.pdf"
+    }
+
     /** Erstellt das PDF im Hintergrund und reicht die Datei an [then] weiter (im Haupt-Thread). */
-    fun createPdf(id: String, then: (java.io.File) -> Unit) {
-        val r = recipe(id) ?: return
+    fun createPdf(doc: PdfDoc, then: (java.io.File) -> Unit) {
         if (busy) return
+        val recipe = (doc as? PdfDoc.OfRecipe)?.let { recipe(it.recipeId) ?: return }
+        val plan = weekPlan
+        val items = shopping
+        val titles = recipes.associate { it.id to it.title }
         busy = true
         viewModelScope.launch {
             try {
-                val f = withContext(Dispatchers.IO) { store.exportPdf(r) }
+                val f = withContext(Dispatchers.IO) {
+                    when (doc) {
+                        is PdfDoc.OfRecipe -> store.exportRecipePdf(recipe!!)
+                        PdfDoc.Week -> store.exportPdf(pdfFileName(doc)) { writeWeekPdf(it, plan) { id -> titles[id] } }
+                        PdfDoc.Shopping -> store.exportPdf(pdfFileName(doc)) { writeShoppingPdf(it, items) }
+                    }
+                }
                 then(f)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -189,7 +236,7 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Speichert das PDF an den vom Nutzer gewählten Ort (Ergebnis von "Datei erstellen"). */
-    fun savePdf(id: String, target: Uri) = createPdf(id) { f ->
+    fun savePdf(doc: PdfDoc, target: Uri) = createPdf(doc) { f ->
         viewModelScope.launch {
             message = try {
                 withContext(Dispatchers.IO) {
@@ -204,11 +251,84 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ------------------------------------------------------------ Wochenplan
+
+    fun addToDay(day: Int, recipeId: String) {
+        val current = weekPlan.days[day]
+        if (recipeId in current) return
+        savePlan(weekPlan.with(day, current + recipeId))
+    }
+
+    fun removeFromDay(day: Int, recipeId: String) =
+        savePlan(weekPlan.with(day, weekPlan.days[day].filterNot { it == recipeId }))
+
+    fun clearWeek() = savePlan(WeekPlan())
+
+    /** An welchen Tagen ist das Rezept geplant? */
+    fun daysOf(recipeId: String): Set<Int> = weekPlan.days.indices.filter { recipeId in weekPlan.days[it] }.toSet()
+
+    private fun savePlan(p: WeekPlan) {
+        weekPlan = p
+        viewModelScope.launch(writer) { store.savePlan(p) }
+    }
+
+    // ------------------------------------------------------------ Einkaufsliste
+
+    /** Zutaten eines Rezepts zur Einkaufsliste – ersetzt vorhandene Einträge desselben Rezepts. */
+    fun addRecipeToShopping(recipeId: String) {
+        val r = recipe(recipeId) ?: return
+        val items = itemsFor(r, 1)
+        saveShopping(shopping.filterNot { it.recipeId == recipeId } + items)
+        message = "${items.size} Zutaten auf die Einkaufsliste gesetzt"
+    }
+
+    /** Einkaufsliste aus dem Wochenplan. [replace] = alte Liste vorher leeren. */
+    fun shoppingFromWeek(replace: Boolean) {
+        val counts = weekPlan.days.flatten().groupingBy { it }.eachCount()
+        val planned = counts.mapNotNull { (id, n) -> recipe(id)?.let { it to n } }
+        val ids = planned.map { it.first.id }.toSet()
+        val base = if (replace) emptyList() else shopping.filterNot { it.recipeId in ids }
+        saveShopping(base + planned.flatMap { (r, n) -> itemsFor(r, n) })
+        tab = Tab.SHOPPING
+        message = "Einkaufsliste für ${planned.size} Gerichte erstellt"
+    }
+
+    private fun itemsFor(r: Recipe, times: Int): List<ShoppingItem> {
+        val label = if (times > 1) "${r.title} (${times}×)" else r.title
+        return r.ingredients.flatMap { it.items }.map { text ->
+            ShoppingItem(
+                id = UUID.randomUUID().toString(),
+                text = text,
+                category = ShoppingCategorizer.categorize(text),
+                recipeId = r.id,
+                recipeTitle = label,
+            )
+        }
+    }
+
+    fun toggleItem(itemId: String) =
+        saveShopping(shopping.map { if (it.id == itemId) it.copy(checked = !it.checked) else it })
+
+    fun setCategory(itemId: String, category: Category) =
+        saveShopping(shopping.map { if (it.id == itemId) it.copy(category = category) else it })
+
+    fun removeItem(itemId: String) = saveShopping(shopping.filterNot { it.id == itemId })
+
+    fun removeChecked() = saveShopping(shopping.filterNot { it.checked })
+
+    fun clearShopping() = saveShopping(emptyList())
+
+    private fun saveShopping(items: List<ShoppingItem>) {
+        shopping = items
+        viewModelScope.launch(writer) { store.saveShopping(items) }
+    }
+
     // ------------------------------------------------------------ Verwalten
 
     fun delete(id: String) {
         val r = recipe(id) ?: return
         persist(recipes.filterNot { it.id == id })
+        if (daysOf(id).isNotEmpty()) savePlan(weekPlan.withoutRecipe(id))
         viewModelScope.launch(Dispatchers.IO) { store.deleteImage(r.imageFile) }
         back()
     }

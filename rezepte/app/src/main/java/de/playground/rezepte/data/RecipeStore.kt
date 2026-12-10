@@ -3,6 +3,8 @@ package de.playground.rezepte.data
 import android.content.Context
 import android.net.Uri
 import de.playground.rezepte.model.Recipe
+import de.playground.rezepte.model.ShoppingItem
+import de.playground.rezepte.model.WeekPlan
 import de.playground.rezepte.parse.RecipeParser
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -28,14 +30,7 @@ class RecipeStore(private val context: Context) {
     }
 
     @Synchronized
-    fun saveAll(recipes: List<Recipe>) {
-        val tmp = File(file.parentFile, "recipes.json.tmp")
-        tmp.writeText(json.encodeToString(serializer, recipes))
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            tmp.renameTo(file)
-        }
-    }
+    fun saveAll(recipes: List<Recipe>) = writeAtomic(file, json.encodeToString(serializer, recipes))
 
     /** Lädt die Webseite und liest das Rezept aus. Läuft blockierend – im IO-Thread aufrufen. */
     fun fetchRecipe(url: String): Recipe {
@@ -65,7 +60,7 @@ class RecipeStore(private val context: Context) {
     }
 
     /** Erstellt das PDF eines Rezepts im Cache und gibt die Datei zurück. */
-    fun exportPdf(recipe: Recipe): File {
+    fun exportRecipePdf(recipe: Recipe): File {
         val bytes = recipe.imageFile?.let(::File)?.takeIf { it.exists() }?.readBytes()
             ?: recipe.imageUrl?.let { url ->
                 try {
@@ -75,15 +70,56 @@ class RecipeStore(private val context: Context) {
                 }
             }
         val bitmap = bytes?.let { decodeScaled(it) }
-        val dir = File(context.cacheDir, "pdf").apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() } // alte Exporte aufräumen
-        val f = File(dir, pdfFileName(recipe))
         try {
-            f.outputStream().use { PdfExporter(recipe, bitmap).writeTo(it) }
+            return exportPdf(pdfFileName(recipe.title)) { writeRecipePdf(it, recipe, bitmap) }
         } finally {
             bitmap?.recycle()
         }
+    }
+
+    /** Schreibt ein PDF in den Cache (alte Exporte werden aufgeräumt). */
+    fun exportPdf(fileName: String, write: (java.io.OutputStream) -> Unit): File {
+        val dir = File(context.cacheDir, "pdf").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val f = File(dir, fileName)
+        f.outputStream().use(write)
         return f
+    }
+
+    // ------------------------------------------------------------ Wochenplan & Einkaufsliste
+
+    private val planFile = File(context.filesDir, "weekplan.json")
+    private val shoppingFile = File(context.filesDir, "shopping.json")
+    private val shoppingSerializer = ListSerializer(ShoppingItem.serializer())
+
+    fun loadPlan(): WeekPlan = try {
+        if (planFile.exists()) json.decodeFromString(WeekPlan.serializer(), planFile.readText()).let { p ->
+            // Absicherung: immer genau 7 Tage
+            WeekPlan(List(7) { p.days.getOrNull(it).orEmpty() })
+        } else WeekPlan()
+    } catch (e: Exception) {
+        WeekPlan()
+    }
+
+    @Synchronized
+    fun savePlan(plan: WeekPlan) = writeAtomic(planFile, json.encodeToString(WeekPlan.serializer(), plan))
+
+    fun loadShopping(): List<ShoppingItem> = try {
+        if (shoppingFile.exists()) json.decodeFromString(shoppingSerializer, shoppingFile.readText()) else emptyList()
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    @Synchronized
+    fun saveShopping(items: List<ShoppingItem>) = writeAtomic(shoppingFile, json.encodeToString(shoppingSerializer, items))
+
+    private fun writeAtomic(target: File, text: String) {
+        val tmp = File(target.parentFile, target.name + ".tmp")
+        tmp.writeText(text)
+        if (!tmp.renameTo(target)) {
+            target.delete()
+            tmp.renameTo(target)
+        }
     }
 
     /** Kopiert ein Foto aus der Galerie in den App-Speicher. */
@@ -115,8 +151,8 @@ class RecipeStore(private val context: Context) {
         const val USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
-        fun pdfFileName(recipe: Recipe): String {
-            val base = recipe.title.replace(Regex("[^\\p{L}\\p{N} _-]+"), "").trim().replace(Regex("\\s+"), "_").take(60)
+        fun pdfFileName(title: String): String {
+            val base = title.replace(Regex("[^\\p{L}\\p{N} _-]+"), "").trim().replace(Regex("\\s+"), "_").take(60)
             return (base.ifEmpty { "Rezept" }) + ".pdf"
         }
 

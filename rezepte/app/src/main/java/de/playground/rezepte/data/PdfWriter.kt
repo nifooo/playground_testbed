@@ -10,17 +10,114 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.text.Layout
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StrikethroughSpan
+import de.playground.rezepte.model.Category
 import de.playground.rezepte.model.Recipe
+import de.playground.rezepte.model.ShoppingItem
+import de.playground.rezepte.model.WEEKDAYS
+import de.playground.rezepte.model.WeekPlan
+import de.playground.rezepte.parse.ShoppingCategorizer
 import java.io.OutputStream
 import java.net.URI
 
+// ---------------------------------------------------------------- Dokumente
+
+/** Rezept: Bild, Titel, Eckdaten, Zutaten, nummerierte Zubereitung, "Gut zu wissen", Quelle. */
+fun writeRecipePdf(out: OutputStream, recipe: Recipe, image: Bitmap?) {
+    val host = try { URI(recipe.sourceUrl).host?.removePrefix("www.") } catch (e: Exception) { null }
+    PdfWriter(listOfNotNull(recipe.title.take(70), host).joinToString("  ·  ")).write(out) {
+        image?.let { image(it) }
+        title(recipe.title)
+        space(4f)
+        val meta = listOfNotNull(
+            recipe.servings,
+            recipe.prepTime?.let { "Vorbereitung $it" },
+            recipe.cookTime?.let { "Kochen/Backen $it" },
+            recipe.totalTime?.let { "Gesamt $it" },
+        ).joinToString("   ·   ")
+        if (meta.isNotEmpty()) meta(meta)
+        recipe.description?.let { space(4f); italic(it) }
+
+        if (recipe.ingredients.isNotEmpty()) {
+            sectionHeader("Zutaten")
+            recipe.ingredients.forEach { s ->
+                s.title?.let { subHeader(it) }
+                s.items.forEach { bullet(it) }
+            }
+        }
+        if (recipe.steps.isNotEmpty()) {
+            sectionHeader("Zubereitung")
+            var n = 0
+            recipe.steps.forEach { s ->
+                s.title?.let { subHeader(it) }
+                s.items.forEach { step(++n, it) }
+            }
+        }
+        if (recipe.notes.isNotEmpty()) {
+            sectionHeader("Gut zu wissen")
+            recipe.notes.forEach { note(it) }
+        }
+        space(18f)
+        meta("Quelle: ${recipe.sourceUrl}")
+    }
+}
+
+/** Wochenplan: Montag–Sonntag mit den Namen der Gerichte. */
+fun writeWeekPdf(out: OutputStream, plan: WeekPlan, titleOf: (String) -> String?) {
+    PdfWriter("Wochenplan").write(out) {
+        title("Wochenplan")
+        space(10f)
+        WEEKDAYS.forEachIndexed { i, day -> dayRow(day, plan.days[i].mapNotNull(titleOf)) }
+    }
+}
+
+/** Einkaufsliste nach Kategorien, mit Kästchen zum Abhaken und dem Gericht in kleiner Schrift. */
+fun writeShoppingPdf(out: OutputStream, items: List<ShoppingItem>) {
+    PdfWriter("Einkaufsliste").write(out) {
+        title("Einkaufsliste")
+        val dishes = items.mapNotNull { it.recipeTitle }.distinct()
+        if (dishes.isNotEmpty()) {
+            space(4f)
+            meta("Für: " + dishes.joinToString(", "))
+        }
+        groupShopping(items).forEach { (cat, list) ->
+            sectionHeader(cat.label)
+            list.forEach { checkItem(it.text, it.recipeTitle, it.checked) }
+        }
+    }
+}
+
+/** Einkaufsliste nach Kategorie gruppiert, innerhalb alphabetisch nach Zutat (ohne Menge). */
+fun groupShopping(items: List<ShoppingItem>): List<Pair<Category, List<ShoppingItem>>> =
+    Category.entries.mapNotNull { cat ->
+        items.filter { it.category == cat }
+            .sortedBy { ShoppingCategorizer.nameOf(it.text).lowercase() }
+            .takeIf { it.isNotEmpty() }?.let { cat to it }
+    }
+
+/** Lädt ein Bild verkleinert (spart Speicher und PDF-Größe). */
+fun decodeScaled(bytes: ByteArray, maxSide: Int = 1400): Bitmap? {
+    val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+    if (o.outWidth <= 0) return null
+    var sample = 1
+    while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= maxSide) sample *= 2
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+}
+
+// ---------------------------------------------------------------- Schreiber
+
 /**
- * Schreibt ein Rezept als A4-PDF: Bild, Titel, Eckdaten, Zutaten, nummerierte Zubereitung,
- * "Gut zu wissen" und Quelle. Lange Texte werden zeilengenau auf Folgeseiten umbrochen.
+ * Einfacher A4-PDF-Schreiber (Androids eingebautes [PdfDocument]) mit Seitenumbruch:
+ * lange Texte werden zeilengenau auf die nächste Seite umbrochen.
  */
-class PdfExporter(private val recipe: Recipe, private val image: Bitmap?) {
+class PdfWriter(private val footerLeft: String) {
 
     private companion object {
         const val PAGE_W = 595 // A4 in Punkt (1/72 Zoll)
@@ -32,6 +129,7 @@ class PdfExporter(private val recipe: Recipe, private val image: Bitmap?) {
         val TEXT = Color.rgb(0x22, 0x1A, 0x16)
         val MUTED = Color.rgb(0x6E, 0x60, 0x58)
         val NOTE_BG = Color.rgb(0xEE, 0xF5, 0xE4)
+        val LINE = Color.rgb(0xE6, 0xDD, 0xD8)
     }
 
     private val contentW = PAGE_W - 2 * MARGIN
@@ -44,7 +142,13 @@ class PdfExporter(private val recipe: Recipe, private val image: Bitmap?) {
     private val metaPaint = textPaint(10f, MUTED, Typeface.DEFAULT)
     private val italicPaint = textPaint(10.5f, MUTED, Typeface.create(Typeface.DEFAULT, Typeface.ITALIC))
     private val numberPaint = textPaint(10f, ACCENT, Typeface.DEFAULT_BOLD).apply { textAlign = Paint.Align.CENTER }
+    private val checkPaint = textPaint(9f, ACCENT, Typeface.DEFAULT_BOLD)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1f
+        color = MUTED
+    }
 
     private val doc = PdfDocument()
     private var page: PdfDocument.Page? = null
@@ -52,45 +156,11 @@ class PdfExporter(private val recipe: Recipe, private val image: Bitmap?) {
     private var y = 0f
     private val canvas: Canvas get() = page!!.canvas
 
-    fun writeTo(out: OutputStream) {
+    /** Zeichnet den Inhalt ([body]) und schreibt das PDF nach [out]. */
+    fun write(out: OutputStream, body: PdfWriter.() -> Unit) {
         try {
             newPage()
-            drawImage()
-            drawText(recipe.title, titlePaint, MARGIN, contentW)
-            y += 4f
-            val meta = listOfNotNull(
-                recipe.servings,
-                recipe.prepTime?.let { "Vorbereitung $it" },
-                recipe.cookTime?.let { "Kochen/Backen $it" },
-                recipe.totalTime?.let { "Gesamt $it" },
-            ).joinToString("   ·   ")
-            if (meta.isNotEmpty()) drawText(meta, metaPaint, MARGIN, contentW)
-            recipe.description?.let { y += 4f; drawText(it, italicPaint, MARGIN, contentW) }
-
-            if (recipe.ingredients.isNotEmpty()) {
-                sectionHeader("Zutaten")
-                recipe.ingredients.forEach { s ->
-                    s.title?.let { subHeader(it) }
-                    s.items.forEach { bullet(it) }
-                }
-            }
-
-            if (recipe.steps.isNotEmpty()) {
-                sectionHeader("Zubereitung")
-                var n = 0
-                recipe.steps.forEach { s ->
-                    s.title?.let { subHeader(it) }
-                    s.items.forEach { step(++n, it) }
-                }
-            }
-
-            if (recipe.notes.isNotEmpty()) {
-                sectionHeader("Gut zu wissen")
-                recipe.notes.forEach { note(it) }
-            }
-
-            y += 18f
-            drawText("Quelle: ${recipe.sourceUrl}", metaPaint, MARGIN, contentW)
+            body()
             finishPage()
             doc.writeTo(out)
         } finally {
@@ -110,11 +180,10 @@ class PdfExporter(private val recipe: Recipe, private val image: Bitmap?) {
     private fun finishPage() {
         val p = page ?: return
         val c = p.canvas
-        val host = try { URI(recipe.sourceUrl).host?.removePrefix("www.") } catch (e: Exception) { null }
         val footerY = PAGE_H - MARGIN + 6f
         fill.color = ACCENT_LIGHT
         c.drawRect(MARGIN, footerY - 16f, PAGE_W - MARGIN, footerY - 15.3f, fill)
-        c.drawText(listOfNotNull(recipe.title.take(70), host).joinToString("  ·  "), MARGIN, footerY, metaPaint)
+        c.drawText(footerLeft.take(80), MARGIN, footerY, metaPaint)
         val right = TextPaint(metaPaint).apply { textAlign = Paint.Align.RIGHT }
         c.drawText("Seite $pageNo", PAGE_W - MARGIN, footerY, right)
         doc.finishPage(p)
@@ -128,8 +197,14 @@ class PdfExporter(private val recipe: Recipe, private val image: Bitmap?) {
 
     // ------------------------------------------------------------ Bausteine
 
-    private fun drawImage() {
-        val bmp = image ?: return
+    fun title(text: String) = drawLayoutPaged(layout(text, titlePaint, contentW), MARGIN)
+    fun meta(text: String) = drawLayoutPaged(layout(text, metaPaint, contentW), MARGIN)
+    fun italic(text: String) = drawLayoutPaged(layout(text, italicPaint, contentW), MARGIN)
+    fun space(h: Float) {
+        y += h
+    }
+
+    fun image(bmp: Bitmap) {
         val maxH = 300f
         val targetRatio = contentW / maxH
         val srcRatio = bmp.width.toFloat() / bmp.height
@@ -143,7 +218,7 @@ class PdfExporter(private val recipe: Recipe, private val image: Bitmap?) {
         y += drawH + 18f
     }
 
-    private fun sectionHeader(text: String) {
+    fun sectionHeader(text: String) {
         y += 16f
         val l = layout(text, headerPaint, contentW)
         ensure(l.height + 6f + 40f) // Überschrift nicht allein unten auf der Seite
@@ -153,7 +228,7 @@ class PdfExporter(private val recipe: Recipe, private val image: Bitmap?) {
         y += 12f
     }
 
-    private fun subHeader(text: String) {
+    fun subHeader(text: String) {
         y += 6f
         val l = layout(text, subPaint, contentW)
         ensure(l.height + 30f)
@@ -161,17 +236,17 @@ class PdfExporter(private val recipe: Recipe, private val image: Bitmap?) {
         y += 3f
     }
 
-    private fun bullet(text: String) {
+    fun bullet(text: String) {
         val indent = 16f
         val l = layout(text, bodyPaint, contentW - indent)
-        ensure(minOf(l.height.toFloat(), lineH(l)) + 4f)
+        ensure(lineH(l) + 4f)
         fill.color = ACCENT
         canvas.drawCircle(MARGIN + 5f, y + lineH(l) / 2f + 0.5f, 2.2f, fill)
         drawLayoutPaged(l, MARGIN + indent)
         y += 4f
     }
 
-    private fun step(n: Int, text: String) {
+    fun step(n: Int, text: String) {
         val indent = 30f
         val l = layout(text, bodyPaint, contentW - indent)
         y += 3f
@@ -188,7 +263,7 @@ class PdfExporter(private val recipe: Recipe, private val image: Bitmap?) {
         y += 6f
     }
 
-    private fun note(text: String) {
+    fun note(text: String) {
         val pad = 8f
         val l = layout(text, bodyPaint, contentW - 2 * pad - 6f)
         val h = l.height + 2 * pad
@@ -207,8 +282,41 @@ class PdfExporter(private val recipe: Recipe, private val image: Bitmap?) {
         }
     }
 
-    private fun drawText(text: String, paint: TextPaint, x: Float, width: Float) =
-        drawLayoutPaged(layout(text, paint, width), x)
+    /** Einkaufslisten-Zeile: Kästchen zum Abhaken, Zutat, dahinter klein und grau das Gericht. */
+    fun checkItem(text: String, small: String?, done: Boolean) {
+        val indent = 20f
+        val full = SpannableStringBuilder(text)
+        if (done) full.setSpan(StrikethroughSpan(), 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        if (!small.isNullOrBlank()) {
+            val start = full.length
+            full.append("   ").append(small)
+            full.setSpan(RelativeSizeSpan(0.8f), start, full.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            full.setSpan(ForegroundColorSpan(MUTED), start, full.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        val l = layout(full, bodyPaint, contentW - indent)
+        ensure(lineH(l) + 6f)
+        val box = 9f
+        val top = y + (lineH(l) - box) / 2f
+        canvas.drawRoundRect(RectF(MARGIN + 1f, top, MARGIN + 1f + box, top + box), 1.5f, 1.5f, stroke)
+        if (done) canvas.drawText("✓", MARGIN + 1.5f, top + box - 0.5f, checkPaint)
+        drawLayoutPaged(l, MARGIN + indent)
+        y += 5f
+    }
+
+    /** Wochenplan-Zeile: Tag links, Gerichte rechts, Trennlinie darunter. */
+    fun dayRow(day: String, dishes: List<String>) {
+        val labelW = 92f
+        val text = dishes.joinToString("\n").ifEmpty { "–" }
+        val l = layout(text, if (dishes.isEmpty()) metaPaint else bodyPaint, contentW - labelW)
+        ensure(minOf(maxOf(l.height.toFloat(), 16f) + 16f, bottom - MARGIN))
+        y += 8f
+        val start = y
+        canvas.drawText(day, MARGIN, y - subPaint.ascent(), subPaint)
+        drawLayoutPaged(l, MARGIN + labelW)
+        y = maxOf(y, start + 16f) + 8f
+        fill.color = LINE
+        canvas.drawRect(MARGIN, y, MARGIN + contentW, y + 0.7f, fill)
+    }
 
     // ------------------------------------------------------------ Text-Layout
 
@@ -218,7 +326,7 @@ class PdfExporter(private val recipe: Recipe, private val image: Bitmap?) {
         typeface = tf
     }
 
-    private fun layout(text: String, paint: TextPaint, width: Float): StaticLayout =
+    private fun layout(text: CharSequence, paint: TextPaint, width: Float): StaticLayout =
         StaticLayout.Builder.obtain(text, 0, text.length, paint, width.toInt())
             .setAlignment(Layout.Alignment.ALIGN_NORMAL)
             .setLineSpacing(2f, 1f)
@@ -258,14 +366,4 @@ class PdfExporter(private val recipe: Recipe, private val image: Bitmap?) {
             if (line < l.lineCount) newPage()
         }
     }
-}
-
-/** Lädt ein Bild verkleinert (spart Speicher und PDF-Größe). */
-fun decodeScaled(bytes: ByteArray, maxSide: Int = 1400): Bitmap? {
-    val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
-    if (o.outWidth <= 0) return null
-    var sample = 1
-    while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= maxSide) sample *= 2
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
 }

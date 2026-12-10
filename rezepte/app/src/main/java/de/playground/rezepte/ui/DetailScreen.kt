@@ -25,11 +25,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -55,18 +56,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.core.content.FileProvider
-import de.playground.rezepte.data.RecipeStore
 import de.playground.rezepte.model.Recipe
+import de.playground.rezepte.model.WEEKDAYS
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -75,16 +70,8 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
     val ctx = LocalContext.current
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
-    val snackbar = remember { SnackbarHostState() }
-    vm.message?.let { msg ->
-        LaunchedEffect(msg) {
-            snackbar.showSnackbar(msg)
-            vm.message = null
-        }
-    }
-    val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
-        if (uri != null) vm.savePdf(recipeId, uri)
-    }
+    var planDialog by rememberSaveable { mutableStateOf(false) }
+    val pdf = rememberPdfActions(vm, PdfDoc.OfRecipe(recipeId), recipe.title)
     // Abgehakte Zutaten (nur solange das Rezept offen ist)
     var checked by rememberSaveable(recipeId) { mutableStateOf(setOf<String>()) }
 
@@ -96,7 +83,6 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text(recipe.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -108,29 +94,26 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
                     Box {
                         IconButton(onClick = { menuOpen = true }, enabled = !vm.busy) {
                             if (vm.busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                            else Icon(Icons.Default.Share, "Teilen & Exportieren")
+                            else Icon(Icons.Default.MoreVert, "Mehr")
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
+                                text = { Text("Zum Wochenplan …") },
+                                onClick = { menuOpen = false; planDialog = true },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Auf die Einkaufsliste") },
+                                enabled = recipe.ingredients.isNotEmpty(),
+                                onClick = { menuOpen = false; vm.addRecipeToShopping(recipeId) },
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(
                                 text = { Text("Als PDF teilen") },
-                                onClick = {
-                                    menuOpen = false
-                                    vm.createPdf(recipeId) { f ->
-                                        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", f)
-                                        val send = Intent(Intent.ACTION_SEND).setType("application/pdf")
-                                            .putExtra(Intent.EXTRA_STREAM, uri)
-                                            .putExtra(Intent.EXTRA_SUBJECT, recipe.title)
-                                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                        ctx.startActivity(Intent.createChooser(send, "PDF teilen"))
-                                    }
-                                },
+                                onClick = { menuOpen = false; pdf.share() },
                             )
                             DropdownMenuItem(
                                 text = { Text("Als PDF speichern …") },
-                                onClick = {
-                                    menuOpen = false
-                                    savePdf.launch(RecipeStore.pdfFileName(recipe))
-                                },
+                                onClick = { menuOpen = false; pdf.save() },
                             )
                             DropdownMenuItem(
                                 text = { Text("Als Text teilen") },
@@ -185,6 +168,15 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                         chips.forEach { AssistChip(onClick = {}, label = { Text(it) }) }
                     }
+                }
+                val planned = vm.daysOf(recipeId)
+                if (planned.isNotEmpty()) {
+                    Text(
+                        "📅 Geplant: " + planned.sorted().joinToString(", ") { WEEKDAYS[it] },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 8.dp).clickable { planDialog = true },
+                    )
                 }
                 recipe.description?.let {
                     Text(
@@ -268,6 +260,34 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
                 }) { Text("Quelle: ${hostOf(recipe.sourceUrl) ?: recipe.sourceUrl} öffnen") }
             }
         }
+    }
+
+    if (planDialog) {
+        val planned = vm.daysOf(recipeId)
+        AlertDialog(
+            onDismissRequest = { planDialog = false },
+            title = { Text("Zum Wochenplan") },
+            text = {
+                Column {
+                    Text("An welchen Tagen soll es „${recipe.title}“ geben?", Modifier.padding(bottom = 8.dp))
+                    WEEKDAYS.forEachIndexed { i, day ->
+                        val on = i in planned
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                if (on) vm.removeFromDay(i, recipeId) else vm.addToDay(i, recipeId)
+                            },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = on, onCheckedChange = {
+                                if (on) vm.removeFromDay(i, recipeId) else vm.addToDay(i, recipeId)
+                            })
+                            Text(day)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { planDialog = false }) { Text("Fertig") } },
+        )
     }
 
     if (confirmDelete) {

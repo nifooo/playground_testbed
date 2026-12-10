@@ -17,13 +17,33 @@ Rezepte aus dem Netz holen, mit Bild speichern und übersichtlich zum Kochen anz
      die Originalseite welche hat
    - Link zur **Quelle**
 
-**PDF-Export:** Im Rezept oben auf das Teilen-Symbol tippen:
+**PDF-Export:** Im Rezept oben auf **⋮** tippen:
 - **Als PDF teilen** – direkt per WhatsApp, Mail, Google Drive …
 - **Als PDF speichern …** – Ordner wählen (z. B. Downloads)
 
 Das PDF (A4) hat denselben Aufbau wie die Anzeige: Bild, Titel, Eckdaten, Zutaten, nummerierte
 Zubereitung, „Gut zu wissen“ und Quelle, mit Seitenzahlen. Lange Rezepte laufen sauber über
-mehrere Seiten (`data/PdfExporter.kt`, nutzt Androids eingebautes `PdfDocument`).
+mehrere Seiten (`data/PdfWriter.kt`, nutzt Androids eingebautes `PdfDocument`).
+
+## Wochenplan
+
+Reiter **Wochenplan**: Montag bis Sonntag, pro Tag beliebig viele Gerichte. Hinzufügen über das
+**+** am Tag oder im Rezept über **⋮ → Zum Wochenplan …** (Tage ankreuzen). Ein Tipp auf den Namen
+öffnet das Rezept, **×** nimmt es wieder heraus. Der heutige Tag ist hervorgehoben.
+**⋮ → Als PDF teilen / speichern** exportiert den Plan.
+
+## Einkaufsliste
+
+- Aus dem **Wochenplan** (Einkaufswagen-Symbol): alle Zutaten aller geplanten Gerichte. Ist schon
+  etwas auf der Liste, fragt die App: ersetzen oder ergänzen. Ein Gericht, das mehrfach in der
+  Woche vorkommt, wird mit „(2×)“ markiert.
+- Aus einem **Rezept**: **⋮ → Auf die Einkaufsliste**.
+
+Die Liste ist grob nach **Obst & Gemüse · Fleisch & Fisch · Milchprodukte & Eier · Sonstiges**
+sortiert (Stichwortliste, `parse/ShoppingCategorizer.kt`), innerhalb alphabetisch nach Zutat.
+Die Mengenangaben bleiben wie im Rezept, dahinter steht klein das Gericht. Antippen hakt ab,
+langes Drücken ändert die Kategorie oder löscht den Eintrag. Export als PDF mit Kästchen zum
+Abhaken über **⋮**.
 
 Weitere Funktionen: Suche (Name oder Zutat), Bild nachträglich ändern, ganzes Rezept als Text
 teilen, Rezept löschen. Beim Ansehen eines Rezepts bleibt der Bildschirm an.
