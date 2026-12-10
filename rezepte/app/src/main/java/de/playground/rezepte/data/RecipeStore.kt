@@ -130,6 +130,23 @@ class RecipeStore(private val context: Context) {
         }
     }
 
+    // ------------------------------------------------------------ Sicherung
+
+    fun exportBackup(target: Uri, data: BackupData) {
+        context.contentResolver.openOutputStream(target)?.use { Backup.write(it, data) }
+            ?: throw IOException("Datei konnte nicht geschrieben werden.")
+    }
+
+    fun importBackup(source: Uri): BackupData =
+        context.contentResolver.openInputStream(source)?.use { Backup.read(it, imageDir) }
+            ?: throw IOException("Datei konnte nicht gelesen werden.")
+
+    /** Bilder, die zu keinem Rezept mehr gehören, löschen. */
+    fun cleanupImages(recipes: List<Recipe>) {
+        val used = recipes.mapNotNull { it.imageFile }.toSet()
+        imageDir.listFiles()?.filter { it.absolutePath !in used }?.forEach { it.delete() }
+    }
+
     /** Kopiert ein Foto aus der Galerie in den App-Speicher. */
     fun copyImage(uri: Uri, id: String): String? = try {
         context.contentResolver.openInputStream(uri)?.use { writeImage(id, it.readBytes()) }

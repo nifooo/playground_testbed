@@ -1,6 +1,10 @@
 package de.playground.rezepte.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -100,20 +104,30 @@ fun WeekScreen(vm: RecipeViewModel) {
         ) {
             items(7) { day ->
                 val isToday = day == today
+                val pastels = LocalPastels.current
                 Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isToday) MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = pastels.tint(day), contentColor = pastels.onTint),
+                    border = if (isToday) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
                 ) {
                     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                WEEKDAYS[day] + if (isToday) "  ·  heute" else "",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f),
+                                WEEKDAYS[day],
+                                style = MaterialTheme.typography.titleLarge,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
+                            if (isToday) {
+                                Text(
+                                    "heute",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.padding(start = 10.dp)
+                                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+                                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
                             IconButton(onClick = { addToDay = day }) { Icon(Icons.Default.Add, "Gericht hinzufügen") }
                         }
                         val ids = plan.days[day]
@@ -121,16 +135,16 @@ fun WeekScreen(vm: RecipeViewModel) {
                             Text(
                                 "Noch nichts geplant",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = pastels.onTint.copy(alpha = 0.6f),
                             )
                         }
                         ids.forEach { id ->
                             val r = vm.recipe(id) ?: return@forEach
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    r.title,
+                                    "🍽  " + r.title,
                                     style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Medium,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
@@ -138,7 +152,7 @@ fun WeekScreen(vm: RecipeViewModel) {
                                         .padding(vertical = 6.dp),
                                 )
                                 IconButton(onClick = { vm.removeFromDay(day, id) }) {
-                                    Icon(Icons.Default.Close, "Entfernen", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Icon(Icons.Default.Close, "Entfernen", tint = pastels.onTint.copy(alpha = 0.6f))
                                 }
                             }
                         }

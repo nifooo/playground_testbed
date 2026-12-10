@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -146,7 +147,7 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
                 if (recipe.hasImage()) {
                     RecipeImage(
                         recipe,
-                        Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(20.dp)),
+                        Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(28.dp)),
                     )
                 } else {
                     Box(
@@ -166,7 +167,18 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
                 )
                 if (chips.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                        chips.forEach { AssistChip(onClick = {}, label = { Text(it) }) }
+                        val pastels = LocalPastels.current
+                        chips.forEachIndexed { i, c ->
+                            AssistChip(
+                                onClick = {},
+                                label = { Text(c) },
+                                border = null,
+                                colors = AssistChipDefaults.assistChipColors(
+                                    containerColor = pastels.tint(i + 2),
+                                    labelColor = pastels.onTint,
+                                ),
+                            )
+                        }
                     }
                 }
                 val planned = vm.daysOf(recipeId)
@@ -193,7 +205,10 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
             if (recipe.ingredients.isNotEmpty()) {
                 item { SectionHeader("Zutaten") }
                 item {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    Card(
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(containerColor = LocalPastels.current.produce),
+                    ) {
                         Column(Modifier.padding(vertical = 8.dp)) {
                             recipe.ingredients.forEachIndexed { si, section ->
                                 section.title?.let { SubHeader(it, Modifier.padding(horizontal = 16.dp)) }
@@ -211,7 +226,7 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
                                             ing,
                                             style = MaterialTheme.typography.bodyLarge,
                                             textDecoration = if (done) TextDecoration.LineThrough else null,
-                                            color = if (done) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface,
+                                            color = LocalPastels.current.onTint.copy(alpha = if (done) 0.45f else 1f),
                                         )
                                     }
                                 }
@@ -238,12 +253,15 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
             if (recipe.notes.isNotEmpty()) {
                 item {
                     SectionHeader("Gut zu wissen")
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+                    Card(
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(containerColor = LocalPastels.current.butter),
+                    ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             recipe.notes.forEach { note ->
                                 Row {
                                     Text("💡", modifier = Modifier.width(28.dp))
-                                    Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                                    Text(note, style = MaterialTheme.typography.bodyMedium, color = LocalPastels.current.onTint)
                                 }
                             }
                         }

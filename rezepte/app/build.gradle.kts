@@ -17,11 +17,25 @@ android {
         versionName = "1.0"
     }
 
+    // Fester Signierschlüssel (aus dem GitHub-Secret REZEPTE_KEYSTORE_B64, siehe README):
+    // nur mit gleichem Schlüssel lässt sich eine neue Version über die alte installieren – die Daten bleiben.
+    val keystore = System.getenv("REZEPTE_KEYSTORE_FILE")?.let(::file)?.takeIf { it.exists() }
+    signingConfigs {
+        if (keystore != null) {
+            create("fixed") {
+                storeFile = keystore
+                storePassword = System.getenv("REZEPTE_KEYSTORE_PASSWORD") ?: "rezepte"
+                keyAlias = "rezepte"
+                keyPassword = System.getenv("REZEPTE_KEYSTORE_PASSWORD") ?: "rezepte"
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Zum einfachen Installieren wird auch der Release-Build mit dem Debug-Key signiert.
-            signingConfig = signingConfigs.getByName("debug")
+            // Ohne festen Schlüssel: Debug-Key (dann muss die alte Version vor dem Update deinstalliert werden).
+            signingConfig = signingConfigs.findByName("fixed") ?: signingConfigs.getByName("debug")
         }
     }
 

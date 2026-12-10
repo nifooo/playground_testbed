@@ -24,7 +24,20 @@ jobs:
             rezepte/**/*.gradle.kts
             rezepte/gradle/wrapper/gradle-wrapper.properties
       # Das Android SDK ist auf ubuntu-latest vorinstalliert (ANDROID_HOME gesetzt).
+      - name: Signierschlüssel aus Secret (falls vorhanden)
+        env:
+          KEYSTORE_B64: ${{ secrets.REZEPTE_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/rezepte.keystore"
+            echo "REZEPTE_KEYSTORE_FILE=$RUNNER_TEMP/rezepte.keystore" >> "$GITHUB_ENV"
+            echo "Fester Signierschlüssel wird verwendet."
+          else
+            echo "::warning::Kein Secret REZEPTE_KEYSTORE_B64 – APK wird mit wechselndem Debug-Key signiert."
+          fi
       - name: Tests und APK bauen
+        env:
+          REZEPTE_KEYSTORE_PASSWORD: ${{ secrets.REZEPTE_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon testReleaseUnitTest assembleRelease

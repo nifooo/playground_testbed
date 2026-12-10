@@ -48,6 +48,32 @@ Abhaken über **⋮**.
 Weitere Funktionen: Suche (Name oder Zutat), Bild nachträglich ändern, ganzes Rezept als Text
 teilen, Rezept löschen. Beim Ansehen eines Rezepts bleibt der Bildschirm an.
 
+## Daten sichern & wiederherstellen
+
+Reiter **Rezepte → ⋮ → Daten exportieren …** speichert alles als eine ZIP-Datei (z. B. in
+Downloads oder Google Drive): alle Rezepte **mit ihren Bildern**, den Wochenplan und die
+Einkaufsliste. **⋮ → Daten importieren …** liest so eine Datei wieder ein. Die App fragt dann:
+- **Ersetzen**: der Stand aus der Sicherung wird übernommen
+- **Ergänzen**: nur neue Rezepte kommen dazu (gleiche Rezept-URL wird übersprungen), der
+  Wochenplan wird zusammengeführt, die Einkaufsliste ergänzt
+
+Ist die App leer (z. B. nach einer Neuinstallation), gibt es direkt einen Knopf
+„Sicherung importieren“.
+
+## Updates ohne Datenverlust (fester Signierschlüssel)
+
+Android installiert eine neue Version nur über die alte, wenn beide mit **demselben Schlüssel**
+signiert sind. Ohne festen Schlüssel erzeugt GitHub bei jedem Build einen neuen – dann muss die
+alte App erst deinstalliert werden (vorher exportieren!).
+
+Einmalig einrichten: im Repository unter **Settings → Secrets and variables → Actions →
+New repository secret** zwei Secrets anlegen:
+- `REZEPTE_KEYSTORE_B64` – der Schlüssel (Keystore) als Base64-Text
+- `REZEPTE_KEYSTORE_PASSWORD` – das Passwort dazu
+
+Danach signiert der Workflow jede APK mit diesem Schlüssel. Den Schlüssel nicht ins Repository
+legen (es ist öffentlich).
+
 ## Wie das Rezept erkannt wird (`parse/RecipeParser.kt`)
 
 1. **schema.org-Recipe als JSON-LD** – haben fast alle großen Rezeptseiten (Chefkoch, Lecker,
@@ -73,4 +99,5 @@ Der Release-Build ist mit dem Debug-Schlüssel signiert, damit er sich direkt in
 („Installation aus unbekannten Quellen“ erlauben). Bei jedem Push baut der GitHub-Workflow
 *Rezepte APK* die APK und hängt sie als Artefakt an.
 
-Technik: Kotlin, Jetpack Compose (Material 3), jsoup, Coil, kotlinx.serialization.
+Technik: Kotlin, Jetpack Compose (Material 3, eigene Pastell-Palette in `ui/Theme.kt`), jsoup, Coil,
+kotlinx.serialization.

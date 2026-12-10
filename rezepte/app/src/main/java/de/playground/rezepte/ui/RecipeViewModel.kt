@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import de.playground.rezepte.data.Backup
+import de.playground.rezepte.data.BackupData
 import de.playground.rezepte.data.RecipeStore
 import de.playground.rezepte.data.writeShoppingPdf
 import de.playground.rezepte.data.writeWeekPdf
@@ -363,6 +365,82 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
     private fun saveShopping(items: List<ShoppingItem>) {
         shopping = items
         viewModelScope.launch(writer) { store.saveShopping(items) }
+    }
+
+    // ------------------------------------------------------------ Sicherung (Export / Import)
+
+    /** Gelesene, noch nicht übernommene Sicherung – die UI fragt: ersetzen oder ergänzen? */
+    var pendingImport by mutableStateOf<BackupData?>(null)
+        private set
+
+    fun backupFileName(): String =
+        "Rezepte-Sicherung-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.GERMANY).format(java.util.Date()) + ".zip"
+
+    fun exportBackup(target: Uri) {
+        if (busy) return
+        busy = true
+        val data = BackupData(createdAt = System.currentTimeMillis(), recipes = recipes, weekPlan = weekPlan, shopping = shopping)
+        viewModelScope.launch {
+            message = try {
+                withContext(Dispatchers.IO) { store.exportBackup(target, data) }
+                "Gesichert: ${data.recipes.size} Rezepte, Wochenplan und Einkaufsliste"
+            } catch (e: Exception) {
+                "Sicherung fehlgeschlagen: ${e.message ?: "unbekannter Fehler"}"
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun readBackup(source: Uri) {
+        if (busy) return
+        busy = true
+        viewModelScope.launch {
+            try {
+                pendingImport = withContext(Dispatchers.IO) { store.importBackup(source) }
+            } catch (e: Backup.InvalidBackup) {
+                message = e.message
+            } catch (e: Exception) {
+                message = "Die Datei konnte nicht gelesen werden."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    /** Übernimmt die gelesene Sicherung. [replace] = alles ersetzen, sonst ergänzen. */
+    fun applyImport(replace: Boolean) {
+        val d = pendingImport ?: return
+        pendingImport = null
+        val imported = d.recipes.filter { it.id.isNotBlank() }.map { r ->
+            r.copy(ingredients = RecipeParser.regroup(r.ingredients, stripSymbols = true), steps = RecipeParser.regroup(r.steps))
+        }
+        val plan = WeekPlan(List(7) { d.weekPlan.days.getOrNull(it).orEmpty() })
+        if (replace) {
+            persist(imported.sortedByDescending { it.createdAt })
+            savePlan(WeekPlan(plan.days.map { day -> day.filter { id -> imported.any { it.id == id } } }))
+            saveShopping(cleanUp(d.shopping))
+            message = "Wiederhergestellt: ${imported.size} Rezepte"
+        } else {
+            val ids = recipes.map { it.id }.toSet()
+            val urls = recipes.map { it.sourceUrl }.toSet()
+            val added = imported.filter { it.id !in ids && it.sourceUrl !in urls }
+            val all = recipes + added
+            persist(all.sortedByDescending { it.createdAt })
+            savePlan(WeekPlan(List(7) { i ->
+                (weekPlan.days[i] + plan.days[i]).distinct().filter { id -> all.any { it.id == id } }
+            }))
+            saveShopping(mergeDuplicates(shopping + cleanUp(d.shopping)))
+            message = "Ergänzt: ${added.size} neue Rezepte"
+        }
+        val keep = recipes
+        viewModelScope.launch(writer) { store.cleanupImages(keep) }
+    }
+
+    fun cancelImport() {
+        pendingImport = null
+        val keep = recipes
+        viewModelScope.launch(writer) { store.cleanupImages(keep) }
     }
 
     // ------------------------------------------------------------ Verwalten

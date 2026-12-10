@@ -126,11 +126,11 @@ class PdfWriter(private val footerLeft: String) {
         const val PAGE_H = 842
         const val MARGIN = 48f
         const val FOOTER = 28f
-        val ACCENT = Color.rgb(0xB4, 0x44, 0x1C)
+        val ACCENT = Color.rgb(0xC0, 0x62, 0x5A)
         val ACCENT_LIGHT = Color.rgb(0xFF, 0xDB, 0xCF)
         val TEXT = Color.rgb(0x22, 0x1A, 0x16)
         val MUTED = Color.rgb(0x6E, 0x60, 0x58)
-        val NOTE_BG = Color.rgb(0xEE, 0xF5, 0xE4)
+        val NOTE_BG = Color.rgb(0xFF, 0xF1, 0xC9)
         val LINE = Color.rgb(0xE6, 0xDD, 0xD8)
     }
 
@@ -273,7 +273,7 @@ class PdfWriter(private val footerLeft: String) {
             ensure(h)
             fill.color = NOTE_BG
             canvas.drawRoundRect(RectF(MARGIN, y, MARGIN + contentW, y + h), 6f, 6f, fill)
-            fill.color = Color.rgb(0x7A, 0x9A, 0x4E)
+            fill.color = Color.rgb(0xE8, 0xC7, 0x66)
             canvas.drawRect(MARGIN, y + 3f, MARGIN + 3f, y + h - 3f, fill)
             y += pad
             draw(l, MARGIN + pad + 6f)

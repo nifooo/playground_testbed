@@ -23,6 +23,14 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.remember
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -51,6 +59,8 @@ import de.playground.rezepte.model.Recipe
 @Composable
 fun ListScreen(vm: RecipeViewModel) {
     var query by rememberSaveable { mutableStateOf("") }
+    var menuOpen by remember { mutableStateOf(false) }
+    val backup = rememberBackupActions(vm)
     val all = vm.recipes
     val shown = if (query.isBlank()) all else all.filter { r ->
         r.title.contains(query, true) || r.ingredients.any { s -> s.items.any { it.contains(query, true) } }
@@ -58,9 +68,31 @@ fun ListScreen(vm: RecipeViewModel) {
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = { TopAppBar(title = { Text("Meine Rezepte") }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Meine Rezepte") },
+                actions = {
+                    IconButton(onClick = { menuOpen = true }, enabled = !vm.busy) {
+                        if (vm.busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                        else Icon(Icons.Default.MoreVert, "Mehr")
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Daten exportieren …") },
+                            onClick = { menuOpen = false; backup.export() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Daten importieren …") },
+                            onClick = { menuOpen = false; backup.import() },
+                        )
+                    }
+                },
+            )
+        },
         floatingActionButton = {
             ExtendedFloatingActionButton(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 onClick = { vm.navigate(Screen.Import) },
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
                 text = { Text("Rezept holen") },
@@ -68,7 +100,7 @@ fun ListScreen(vm: RecipeViewModel) {
         },
     ) { pad ->
         if (all.isEmpty()) {
-            EmptyState(Modifier.padding(pad))
+            EmptyState(Modifier.padding(pad), onImport = backup.import)
             return@Scaffold
         }
         LazyVerticalGrid(
@@ -106,9 +138,16 @@ fun ListScreen(vm: RecipeViewModel) {
 
 @Composable
 private fun RecipeCard(r: Recipe, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    val tint = LocalPastels.current.tint(r.id.hashCode())
+    Card(
+        Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(4f / 3f).background(MaterialTheme.colorScheme.secondaryContainer),
+            Modifier.fillMaxWidth().padding(6.dp).aspectRatio(4f / 3f)
+                .clip(MaterialTheme.shapes.medium).background(tint),
             contentAlignment = Alignment.Center,
         ) {
             if (r.hasImage()) RecipeImage(r, Modifier.fillMaxSize())
@@ -138,7 +177,7 @@ private fun RecipeCard(r: Recipe, onClick: () -> Unit) {
 }
 
 @Composable
-private fun EmptyState(modifier: Modifier) {
+private fun EmptyState(modifier: Modifier, onImport: () -> Unit) {
     Column(
         modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.Center,
@@ -157,6 +196,8 @@ private fun EmptyState(modifier: Modifier) {
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Spacer(Modifier.height(24.dp))
+        OutlinedButton(onClick = onImport) { Text("Sicherung importieren") }
     }
 }
 

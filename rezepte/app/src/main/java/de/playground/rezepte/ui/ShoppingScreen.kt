@@ -1,7 +1,12 @@
 package de.playground.rezepte.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -112,26 +117,46 @@ fun ShoppingScreen(vm: RecipeViewModel) {
             EmptyShopping(vm, Modifier.padding(pad))
             return@Scaffold
         }
+        val pastels = LocalPastels.current
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
-            contentPadding = PaddingValues(bottom = 24.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             groupShopping(items).forEach { (cat, list) ->
-                item(key = "h-$cat") {
-                    Text(
-                        cat.label,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 4.dp),
-                    )
-                }
-                items(list, key = { it.id }) { item ->
-                    ShoppingRow(
-                        item,
-                        onToggle = { vm.toggleItem(item.id) },
-                        onLongPress = { editItem = item.id },
-                    )
+                item(key = "c-$cat") {
+                    Card(
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(containerColor = pastels.of(cat), contentColor = pastels.onTint),
+                    ) {
+                        Row(
+                            Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(categoryEmoji(cat), style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                cat.label,
+                                style = MaterialTheme.typography.titleLarge,
+                                modifier = Modifier.padding(start = 10.dp).weight(1f),
+                            )
+                            Text(
+                                "${list.count { !it.checked }}",
+                                style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier
+                                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f), RoundedCornerShape(50))
+                                    .padding(horizontal = 10.dp, vertical = 2.dp),
+                            )
+                        }
+                        Column(Modifier.padding(bottom = 6.dp)) {
+                            list.forEach { item ->
+                                ShoppingRow(
+                                    item,
+                                    onToggle = { vm.toggleItem(item.id) },
+                                    onLongPress = { editItem = item.id },
+                                )
+                            }
+                        }
+                    }
                 }
             }
             item {
@@ -173,20 +198,28 @@ fun ShoppingScreen(vm: RecipeViewModel) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ShoppingRow(item: ShoppingItem, onToggle: () -> Unit, onLongPress: () -> Unit) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val onTint = LocalPastels.current.onTint
+    val muted = onTint.copy(alpha = 0.6f)
     Row(
         Modifier.fillMaxWidth()
             .combinedClickable(onClick = onToggle, onLongClick = onLongPress)
             .padding(start = 4.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked = item.checked, onCheckedChange = { onToggle() })
+        Checkbox(
+            checked = item.checked,
+            onCheckedChange = { onToggle() },
+            colors = CheckboxDefaults.colors(
+                checkedColor = MaterialTheme.colorScheme.primary,
+                uncheckedColor = onTint.copy(alpha = 0.55f),
+            ),
+        )
         Text(
             buildAnnotatedString {
                 withStyle(
                     SpanStyle(
                         textDecoration = if (item.checked) TextDecoration.LineThrough else null,
-                        color = if (item.checked) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface,
+                        color = if (item.checked) onTint.copy(alpha = 0.45f) else onTint,
                     ),
                 ) { append(item.text) }
                 item.recipeTitle?.let {
@@ -198,6 +231,13 @@ private fun ShoppingRow(item: ShoppingItem, onToggle: () -> Unit, onLongPress: (
             modifier = Modifier.padding(vertical = 8.dp),
         )
     }
+}
+
+fun categoryEmoji(c: Category) = when (c) {
+    Category.PRODUCE -> "🥕"
+    Category.MEAT -> "🥩"
+    Category.DAIRY -> "🧀"
+    Category.OTHER -> "🧂"
 }
 
 @Composable
@@ -219,7 +259,7 @@ private fun EditItemDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(selected = c == item.category, onClick = { onCategory(c) })
-                        Text(c.label)
+                        Text("${categoryEmoji(c)}  ${c.label}")
                     }
                 }
             }

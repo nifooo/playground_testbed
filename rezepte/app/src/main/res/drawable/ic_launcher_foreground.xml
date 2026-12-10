@@ -13,10 +13,10 @@
         android:pathData="M44,40 C40,36 48,33 44,28 M54,40 C50,36 58,33 54,28 M64,40 C60,36 68,33 64,28" />
     <!-- Deckel -->
     <path
-        android:fillColor="#8A2E07"
+        android:fillColor="#C0625A"
         android:pathData="M33,49 L75,49 C75,46 72,44 69,44 L39,44 C36,44 33,46 33,49 Z" />
     <path
-        android:fillColor="#8A2E07"
+        android:fillColor="#C0625A"
         android:pathData="M50,44 L58,44 L58,42 C58,40.5 56.5,39.5 54,39.5 C51.5,39.5 50,40.5 50,42 Z" />
     <!-- Topf -->
     <path
@@ -31,6 +31,6 @@
         android:pathData="M73,55 L81,55 C82.5,55 83.5,56 83.5,58 C83.5,60 82.5,61 81,61 L73,61 Z" />
     <!-- Herz -->
     <path
-        android:fillColor="#E76F51"
+        android:fillColor="#F4A6B4"
         android:pathData="M54,72 C48,67.5 45,64.5 45,61.5 C45,59 47,57 49.5,57 C51.5,57 53,58.2 54,59.8 C55,58.2 56.5,57 58.5,57 C61,57 63,59 63,61.5 C63,64.5 60,67.5 54,72 Z" />
 </vector>
