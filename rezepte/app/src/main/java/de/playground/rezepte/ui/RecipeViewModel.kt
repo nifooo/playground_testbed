@@ -34,6 +34,14 @@ sealed interface Screen {
     data class Detail(val recipeId: String) : Screen
 }
 
+/** Sortierung der Rezeptliste. */
+enum class SortOrder(val label: String) {
+    NEWEST("Neueste"),
+    OLDEST("Älteste"),
+    AZ("A–Z"),
+    ZA("Z–A"),
+}
+
 enum class Tab(val label: String) { RECIPES("Rezepte"), WEEK("Wochenplan"), SHOPPING("Einkauf") }
 
 /** Was als PDF exportiert wird. */
@@ -60,6 +68,31 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
     val screen: Screen get() = backStack.last()
 
     var tab by mutableStateOf(Tab.RECIPES)
+
+    private val prefs = app.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+
+    /** Gewählte Sortierung – wird gespeichert. */
+    var sortOrder by mutableStateOf(
+        prefs.getString("sort", null)?.let { n -> SortOrder.entries.firstOrNull { it.name == n } } ?: SortOrder.NEWEST,
+    )
+        private set
+
+    fun changeSort(order: SortOrder) {
+        sortOrder = order
+        prefs.edit().putString("sort", order.name).apply()
+    }
+
+    /** Deutsche Sortierung: Groß/klein und Umlaute wie "Ä" = "A". */
+    private val collator = java.text.Collator.getInstance(java.util.Locale.GERMANY).apply {
+        strength = java.text.Collator.PRIMARY
+    }
+
+    fun sorted(list: List<Recipe>): List<Recipe> = when (sortOrder) {
+        SortOrder.NEWEST -> list.sortedByDescending { it.createdAt }
+        SortOrder.OLDEST -> list.sortedBy { it.createdAt }
+        SortOrder.AZ -> list.sortedWith { a, b -> collator.compare(a.title, b.title) }
+        SortOrder.ZA -> list.sortedWith { a, b -> collator.compare(b.title, a.title) }
+    }
 
     var weekPlan by mutableStateOf(WeekPlan())
         private set

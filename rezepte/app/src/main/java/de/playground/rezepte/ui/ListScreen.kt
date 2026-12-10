@@ -22,6 +22,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -62,9 +68,11 @@ fun ListScreen(vm: RecipeViewModel) {
     var menuOpen by remember { mutableStateOf(false) }
     val backup = rememberBackupActions(vm)
     val all = vm.recipes
-    val shown = if (query.isBlank()) all else all.filter { r ->
-        r.title.contains(query, true) || r.ingredients.any { s -> s.items.any { it.contains(query, true) } }
-    }
+    val shown = vm.sorted(
+        if (query.isBlank()) all else all.filter { r ->
+            r.title.contains(query, true) || r.ingredients.any { s -> s.items.any { it.contains(query, true) } }
+        },
+    )
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -125,6 +133,29 @@ fun ListScreen(vm: RecipeViewModel) {
                     singleLine = true,
                     shape = RoundedCornerShape(28.dp),
                 )
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                // Sortierung: Neueste · Älteste · A–Z · Z–A
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SortOrder.entries.forEach { o ->
+                        FilterChip(
+                            selected = vm.sortOrder == o,
+                            onClick = { vm.changeSort(o) },
+                            label = { Text(o.label) },
+                            leadingIcon = if (vm.sortOrder == o) {
+                                { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
+                            } else null,
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
+                        )
+                    }
+                }
             }
             items(shown, key = { it.id }) { r -> RecipeCard(r) { vm.navigate(Screen.Detail(r.id)) } }
             if (shown.isEmpty()) {

@@ -45,7 +45,7 @@ Die Mengenangaben bleiben wie im Rezept, dahinter steht klein das Gericht. Antip
 langes Drücken ändert die Kategorie oder löscht den Eintrag. Export als PDF mit Kästchen zum
 Abhaken über **⋮**.
 
-Weitere Funktionen: Suche (Name oder Zutat), Bild nachträglich ändern, ganzes Rezept als Text
+Weitere Funktionen: Sortieren (Neueste, Älteste, A–Z, Z–A – wird gemerkt), Suche (Name oder Zutat), Bild nachträglich ändern, ganzes Rezept als Text
 teilen, Rezept löschen. Beim Ansehen eines Rezepts bleibt der Bildschirm an.
 
 ## Daten sichern & wiederherstellen
