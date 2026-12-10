@@ -35,7 +35,7 @@ fun ImportDialog(vm: RecipeViewModel) {
     } else null
     val planned = d.weekPlan.days.sumOf { it.size }
     AlertDialog(
-        onDismissRequest = { vm.cancelImport() },
+        onDismissRequest = { vm.dismissBackupImport() },
         title = { Text("Sicherung importieren") },
         text = {
             Column {
@@ -54,7 +54,7 @@ fun ImportDialog(vm: RecipeViewModel) {
         confirmButton = { TextButton(onClick = { vm.applyImport(replace = true) }) { Text("Ersetzen") } },
         dismissButton = {
             Row {
-                TextButton(onClick = { vm.cancelImport() }) { Text("Abbrechen") }
+                TextButton(onClick = { vm.dismissBackupImport() }) { Text("Abbrechen") }
                 TextButton(onClick = { vm.applyImport(replace = false) }) { Text("Ergänzen") }
             }
         },

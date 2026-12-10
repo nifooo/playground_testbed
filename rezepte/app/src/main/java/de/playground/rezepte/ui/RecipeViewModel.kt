@@ -437,7 +437,7 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(writer) { store.cleanupImages(keep) }
     }
 
-    fun cancelImport() {
+    fun dismissBackupImport() {
         pendingImport = null
         val keep = recipes
         viewModelScope.launch(writer) { store.cleanupImages(keep) }
