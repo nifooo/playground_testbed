@@ -19,6 +19,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          cache: gradle
+          cache-dependency-path: |
+            rezepte/**/*.gradle.kts
+            rezepte/gradle/wrapper/gradle-wrapper.properties
       # Das Android SDK ist auf ubuntu-latest vorinstalliert (ANDROID_HOME gesetzt).
       - name: Tests und APK bauen
         run: |
