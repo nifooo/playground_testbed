@@ -24,14 +24,14 @@ object ShoppingCategorizer {
     private val MEAT = listOf(
         "fleisch", "rind", "schwein", "kalb", "lamm", "hähnchen", "hühnchen", "huhn", "hühner", "geflügel",
         "pute", "truthahn", "ente", "gans", "hirsch", "speck", "bacon", "schinken", "wurst", "salami",
-        "chorizo", "mett", "filet", "steak", "schnitzel", "kotelett", "gulasch", "braten", "keule", "brust",
+        "chorizo", "filet", "steak", "schnitzel", "kotelett", "gulasch", "braten", "keule", "brust",
         "fisch", "lachs", "thunfisch", "kabeljau", "seelachs", "forelle", "dorade", "zander", "hering", "sardelle",
         "garnele", "shrimp", "scampi", "krabbe", "muschel", "tintenfisch", "calamari",
     )
 
     /** Englische Kurzwörter nur als ganzes Wort ("ham" steckt sonst in "Champignons"); "Hack" nicht in "gehackt". */
     private val MEAT_WORDS = Regex(
-        "\\b(chicken|beef|pork|lamb|turkey|sausages?|ham|salmon|tuna|fish|prawns?|shrimps?)\\b|(?<!ge)hack(?!t)",
+        "\\b(chicken|beef|pork|lamb|turkey|sausages?|ham|salmon|tuna|fish|prawns?|shrimps?)\\b|(?<!ge)hack(?!t)|(?<!\\p{L})mett",
     )
 
     private val PRODUCE = listOf(
@@ -69,6 +69,66 @@ object ShoppingCategorizer {
         if (DAIRY.any { it in t }) return Category.DAIRY
         if (PRODUCE.any { it in t }) return Category.PRODUCE
         return Category.OTHER
+    }
+
+    // ------------------------------------------------------------ Zeilen aufteilen
+
+    private val SPICES = listOf(
+        "salz", "pfeffer", "muskat", "zimt", "chili", "paprika", "kreuzkümmel", "kümmel", "curry", "oregano",
+        "thymian", "majoran", "rosmarin", "basilikum", "petersilie", "koriander", "kurkuma", "ingwer", "nelke",
+        "lorbeer", "piment", "vanille", "cayenne", "knoblauch", "zwiebelpulver", "garam masala", "ras el hanout",
+        "zucker", "senf", "dill", "schnittlauch", "minze", "salbei", "sumach", "harissa", "sesam", "gewürz",
+        "salt", "pepper", "cumin", "cinnamon",
+    )
+
+    private val STARTS_WITH_QUANTITY =
+        Regex("^(\\d|[½¼¾⅓⅔⅛]|etwas\\b|eine?\\b|prise|n\\.\\s?b\\.|nach geschmack|wenig\\b|viel\\b)", RegexOption.IGNORE_CASE)
+
+    private val LABEL = Regex("^([^\\d:()]{2,25}):\\s*(.+)$")
+
+    private fun isSpice(p: String) = p.length <= 40 && SPICES.any { it in p.lowercase() }
+    private fun looksLikeIngredient(p: String) = STARTS_WITH_QUANTITY.containsMatchIn(p) || isSpice(p)
+
+    /**
+     * Teilt Sammel-Zeilen in einzelne Einkaufs-Einträge:
+     *  - "Gewürze: 1/2 TL Chiliflocken, Salz, etwas Cayenne" → 3 Einträge
+     *  - "Salz und Pfeffer" → "Salz", "Pfeffer"
+     * Zeilen wie "500 g Kartoffeln, mehligkochend" bleiben ganz.
+     */
+    fun splitLine(text: String): List<String> {
+        val original = text.trim()
+        var t = original
+        var labeled = false
+        LABEL.find(t)?.let {
+            t = it.groupValues[2].trim()
+            labeled = true
+        }
+        val parts = splitTopLevel(t)
+        val pieces = when {
+            parts.size >= 2 && (labeled || parts.all(::looksLikeIngredient)) -> parts
+            else -> listOf(original)
+        }
+        return pieces.flatMap { p ->
+            val und = p.split(Regex("\\s+(und|&|sowie)\\s+"))
+            if (und.size >= 2 && und.all { isSpice(it) && it.none(Char::isDigit) }) und.map(String::trim) else listOf(p)
+        }.filter { it.isNotBlank() }
+    }
+
+    /** Trennt an Komma, Semikolon und Doppelpunkt – aber nicht innerhalb von Klammern. */
+    private fun splitTopLevel(t: String): List<String> {
+        val out = mutableListOf<String>()
+        val cur = StringBuilder()
+        var depth = 0
+        for (c in t) {
+            when {
+                c == '(' || c == '[' -> { depth++; cur.append(c) }
+                c == ')' || c == ']' -> { depth = maxOf(0, depth - 1); cur.append(c) }
+                depth == 0 && (c == ',' || c == ';' || c == ':') -> { out.add(cur.toString()); cur.clear() }
+                else -> cur.append(c)
+            }
+        }
+        out.add(cur.toString())
+        return out.map { it.trim() }.filter { it.isNotEmpty() }
     }
 
     private val QUANTITY = Regex(

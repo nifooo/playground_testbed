@@ -113,8 +113,8 @@ object RecipeParser {
             sourceUrl = url,
             description = description?.let(::clean)?.takeIf { it.isNotEmpty() },
             imageCandidates = collectImages(doc, ldImages),
-            ingredients = ingredients,
-            steps = splitIntoBulletPoints(steps),
+            ingredients = regroup(ingredients, stripSymbols = true),
+            steps = splitIntoBulletPoints(regroup(steps)),
             notes = notes,
             servings = servings,
             prepTime = prep,
@@ -400,6 +400,45 @@ object RecipeParser {
 
     private fun leafBlocks(root: Element): List<String> =
         root.select("li, p").filter { it.select("li, p").size == 1 }.map { clean(it.text()) }.filter { it.isNotEmpty() }
+
+    // ---------------------------------------------------------------- Gruppen-Überschriften
+
+    private val FUER_HEADER = Regex("^(für|for)\\s+(den|die|das|dem|the)\\s+\\S", RegexOption.IGNORE_CASE)
+
+    /**
+     * Viele Seiten schreiben Gruppen-Überschriften wie "Für den Blumenkohl:" mitten in die
+     * Zutatenliste. Solche Einträge sind keine Zutat.
+     */
+    fun isGroupHeader(text: String): Boolean {
+        val t = text.trim()
+        if (t.length < 2 || t.length > 60 || t.any { it.isDigit() }) return false
+        if (t.endsWith(":")) return true
+        return FUER_HEADER.containsMatchIn(t) && t.split(Regex("\\s+")).size <= 4
+    }
+
+    /** Macht aus Überschriften-Einträgen echte Abschnitte (mit Titel). */
+    fun regroup(sections: List<Section>, stripSymbols: Boolean = false): List<Section> {
+        val out = mutableListOf<Section>()
+        for (s in sections) {
+            var title = s.title
+            var items = mutableListOf<String>()
+            for (raw in s.items) {
+                val item = if (stripSymbols) stripPictographs(raw) else raw
+                if (isGroupHeader(item)) {
+                    if (items.isNotEmpty()) out.add(Section(title, items))
+                    title = item.trim().trimEnd(':', ' ')
+                    items = mutableListOf()
+                } else if (item.isNotEmpty()) items.add(item)
+            }
+            if (items.isNotEmpty()) out.add(Section(title, items))
+        }
+        return out
+    }
+
+    private val PICTOGRAPHS = Regex("[\\x{1F000}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{FE0F}\\x{200D}]")
+
+    /** Entfernt Emojis wie "🛒" (Einkaufslinks auf manchen Seiten). */
+    fun stripPictographs(text: String): String = text.replace(PICTOGRAPHS, "").replace(Regex("\\s+"), " ").trim()
 
     // ---------------------------------------------------------------- Schritte als Stichpunkte
 

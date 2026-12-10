@@ -85,7 +85,9 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             recipes = withContext(Dispatchers.IO) { store.load() }.sortedByDescending { it.createdAt }
             weekPlan = withContext(Dispatchers.IO) { store.loadPlan() }
-            shopping = withContext(Dispatchers.IO) { store.loadShopping() }
+            val loaded = withContext(Dispatchers.IO) { store.loadShopping() }
+            shopping = cleanUp(loaded)
+            if (shopping != loaded) saveShopping(shopping)
         }
     }
 
@@ -278,7 +280,7 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
     fun addRecipeToShopping(recipeId: String) {
         val r = recipe(recipeId) ?: return
         val items = itemsFor(r, 1)
-        saveShopping(shopping.filterNot { it.recipeId == recipeId } + items)
+        saveShopping(mergeDuplicates(shopping.filterNot { it.recipeId == recipeId } + items))
         message = "${items.size} Zutaten auf die Einkaufsliste gesetzt"
     }
 
@@ -288,14 +290,14 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
         val planned = counts.mapNotNull { (id, n) -> recipe(id)?.let { it to n } }
         val ids = planned.map { it.first.id }.toSet()
         val base = if (replace) emptyList() else shopping.filterNot { it.recipeId in ids }
-        saveShopping(base + planned.flatMap { (r, n) -> itemsFor(r, n) })
+        saveShopping(mergeDuplicates(base + planned.flatMap { (r, n) -> itemsFor(r, n) }))
         tab = Tab.SHOPPING
         message = "Einkaufsliste für ${planned.size} Gerichte erstellt"
     }
 
     private fun itemsFor(r: Recipe, times: Int): List<ShoppingItem> {
         val label = if (times > 1) "${r.title} (${times}×)" else r.title
-        return r.ingredients.flatMap { it.items }.map { text ->
+        return r.ingredients.flatMap { it.items }.flatMap { splitIngredient(it) }.map { text ->
             ShoppingItem(
                 id = UUID.randomUUID().toString(),
                 text = text,
@@ -305,6 +307,46 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
     }
+
+    /** Überschriften raus, Emojis weg, Sammelzeilen ("Gewürze: Salz, Pfeffer …") aufteilen. */
+    private fun splitIngredient(text: String): List<String> {
+        val t = RecipeParser.stripPictographs(text)
+        if (t.isEmpty() || RecipeParser.isGroupHeader(t)) return emptyList()
+        return ShoppingCategorizer.splitLine(t)
+    }
+
+    /** Bereinigt eine (ältere) Liste: Überschriften entfernen, Sammelzeilen aufteilen, Doppelte zusammenfassen. */
+    private fun cleanUp(items: List<ShoppingItem>): List<ShoppingItem> = mergeDuplicates(
+        items.flatMap { item ->
+            val parts = splitIngredient(item.text)
+            when {
+                parts == listOf(item.text) -> listOf(item)
+                else -> parts.map { p ->
+                    item.copy(id = UUID.randomUUID().toString(), text = p, category = ShoppingCategorizer.categorize(p))
+                }
+            }
+        },
+    )
+
+    /**
+     * Gleiche Einträge (z. B. "Salz" aus zwei Gerichten) werden eine Zeile;
+     * dahinter stehen dann beide Gerichte.
+     */
+    private fun mergeDuplicates(items: List<ShoppingItem>): List<ShoppingItem> {
+        val byKey = LinkedHashMap<String, ShoppingItem>()
+        for (item in items) {
+            val key = item.text.lowercase().replace(Regex("\\s+"), " ").trim() + "|" + item.checked
+            val prev = byKey[key]
+            byKey[key] = if (prev == null) item else prev.copy(
+                recipeId = prev.recipeId.takeIf { it == item.recipeId },
+                recipeTitle = (splitTitles(prev.recipeTitle) + splitTitles(item.recipeTitle)).distinct()
+                    .joinToString(" · ").ifEmpty { null },
+            )
+        }
+        return byKey.values.toList()
+    }
+
+    private fun splitTitles(t: String?) = t?.split(" · ")?.filter { it.isNotBlank() }.orEmpty()
 
     fun toggleItem(itemId: String) =
         saveShopping(shopping.map { if (it.id == itemId) it.copy(checked = !it.checked) else it })

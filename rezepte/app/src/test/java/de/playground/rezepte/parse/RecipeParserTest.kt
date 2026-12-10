@@ -150,4 +150,21 @@ class RecipeParserTest {
         assertEquals(null, RecipeParser.formatDuration("PT0M"))
         assertEquals("ca. 1 Stunde", RecipeParser.formatDuration("ca. 1 Stunde"))
     }
+
+    @Test
+    fun groupHeadersInsideIngredientListBecomeSections() {
+        val html = """
+            <html><head><script type="application/ld+json">
+            {"@type":"Recipe","name":"Blumenkohl Steaks",
+             "recipeIngredient":["1/2 Blumenkohl","3 EL Pflanzenöl","Für das Chimichurri:","1 Bund Petersilie","1 Knoblauchzehe",
+               "Für die Bohnen","600g weiße Bohnen","330 ml Möhrensaft 🛒 (ungesüßt)"],
+             "recipeInstructions":["Für den Teig alle Zutaten verrühren.","Backen."]}
+            </script></head><body></body></html>
+        """.trimIndent()
+        val r = RecipeParser.parse(html, "https://example.com/b")
+        assertEquals(listOf(null, "Für das Chimichurri", "Für die Bohnen"), r.ingredients.map { it.title })
+        assertEquals(listOf("1 Bund Petersilie", "1 Knoblauchzehe"), r.ingredients[1].items)
+        assertEquals("330 ml Möhrensaft (ungesüßt)", r.ingredients[2].items[1])
+        assertEquals(listOf("Für den Teig alle Zutaten verrühren.", "Backen."), r.steps.single().items)
+    }
 }

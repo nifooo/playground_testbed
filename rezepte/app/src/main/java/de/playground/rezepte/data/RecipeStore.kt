@@ -24,7 +24,15 @@ class RecipeStore(private val context: Context) {
     private val serializer = ListSerializer(Recipe.serializer())
 
     fun load(): List<Recipe> = try {
-        if (file.exists()) json.decodeFromString(serializer, file.readText()) else emptyList()
+        if (file.exists()) {
+            // Ältere Rezepte nachträglich bereinigen ("Für den Blumenkohl:" → Abschnitts-Titel)
+            json.decodeFromString(serializer, file.readText()).map { r ->
+                r.copy(
+                    ingredients = RecipeParser.regroup(r.ingredients, stripSymbols = true),
+                    steps = RecipeParser.regroup(r.steps),
+                )
+            }
+        } else emptyList()
     } catch (e: Exception) {
         emptyList()
     }

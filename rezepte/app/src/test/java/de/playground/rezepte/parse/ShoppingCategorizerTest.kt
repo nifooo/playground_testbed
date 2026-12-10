@@ -17,7 +17,7 @@ class ShoppingCategorizerTest {
     @Test
     fun produce() = check(
         PRODUCE, "2 Zwiebeln", "3 Zehen Knoblauch", "500 g Kartoffeln, mehligkochend", "1 Bund Petersilie",
-        "1 Butternut-Kürbis", "2 rote Paprikaschoten", "1 Bio-Zitrone", "200 g Champignons", "200 g Preiselbeeren", "2 Zwiebeln, fein gehackt",
+        "1 Butternut-Kürbis", "2 rote Paprikaschoten", "1 Bio-Zitrone", "200 g Champignons", "1/2 Limette", "200 g Preiselbeeren", "2 Zwiebeln, fein gehackt",
     )
 
     @Test
@@ -42,5 +42,33 @@ class ShoppingCategorizerTest {
         assertEquals("Zucker", ShoppingCategorizer.nameOf("1 ½ EL Zucker"))
         assertEquals("Zwiebeln", ShoppingCategorizer.nameOf("2 Zwiebeln"))
         assertEquals("Salz", ShoppingCategorizer.nameOf("Salz"))
+    }
+
+    @Test
+    fun splitsCombinedSpiceLines() {
+        assertEquals(
+            listOf("1/2 Chiliflocken", "Salz", "Paprika edelsüß", "etwas Cayenne"),
+            ShoppingCategorizer.splitLine("Gewürze: 1/2 Chiliflocken, Salz, Paprika edelsüß, etwas Cayenne"),
+        )
+        assertEquals(
+            listOf(
+                "2 TL Taco Gewürzmischung (kann man so kaufen, oder selber machen)", "1 TL Knoblauch", "1 TL Oregano",
+                "2 TL Salz", "1 EL Paprika edelsüß", "2 TL Pfeffer schwarz",
+            ),
+            ShoppingCategorizer.splitLine(
+                "Gewürze: 2 TL Taco Gewürzmischung (kann man so kaufen, oder selber machen):1 TL Knoblauch, " +
+                    "1 TL Oregano, 2 TL Salz, 1 EL Paprika edelsüß, 2 TL Pfeffer schwarz",
+            ),
+        )
+        assertEquals(listOf("Salz", "Pfeffer"), ShoppingCategorizer.splitLine("Salz, Pfeffer"))
+        assertEquals(listOf("Salz", "Pfeffer aus der Mühle"), ShoppingCategorizer.splitLine("Salz und Pfeffer aus der Mühle"))
+    }
+
+    @Test
+    fun keepsNormalLinesWhole() {
+        listOf(
+            "500 g Kartoffeln, mehligkochend", "2 Zwiebeln, fein gehackt", "1 Ei, verquirlt",
+            "2 EL Erdnusskerne (geröstet und gesalzen)", "Öl und Essig", "Zitronensaft: nach Geschmack",
+        ).forEach { assertEquals(listOf(it), ShoppingCategorizer.splitLine(it)) }
     }
 }

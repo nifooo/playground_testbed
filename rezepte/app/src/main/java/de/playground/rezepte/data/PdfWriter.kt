@@ -81,10 +81,12 @@ fun writeWeekPdf(out: OutputStream, plan: WeekPlan, titleOf: (String) -> String?
 fun writeShoppingPdf(out: OutputStream, items: List<ShoppingItem>) {
     PdfWriter("Einkaufsliste").write(out) {
         title("Einkaufsliste")
-        val dishes = items.mapNotNull { it.recipeTitle }.distinct()
+        val dishes = items.flatMap { it.recipeTitle?.split(" · ").orEmpty() }.filter { it.isNotBlank() }.distinct()
         if (dishes.isNotEmpty()) {
-            space(4f)
-            meta("Für: " + dishes.joinToString(", "))
+            space(6f)
+            meta("Für diese Gerichte:")
+            space(2f)
+            dishes.forEach { bullet(it) }
         }
         groupShopping(items).forEach { (cat, list) ->
             sectionHeader(cat.label)
