@@ -64,6 +64,28 @@ class RecipeStore(private val context: Context) {
         null
     }
 
+    /** Erstellt das PDF eines Rezepts im Cache und gibt die Datei zurück. */
+    fun exportPdf(recipe: Recipe): File {
+        val bytes = recipe.imageFile?.let(::File)?.takeIf { it.exists() }?.readBytes()
+            ?: recipe.imageUrl?.let { url ->
+                try {
+                    connect(url).referrer(recipe.sourceUrl).ignoreContentType(true).maxBodySize(15_000_000).execute().bodyAsBytes()
+                } catch (e: Exception) {
+                    null
+                }
+            }
+        val bitmap = bytes?.let { decodeScaled(it) }
+        val dir = File(context.cacheDir, "pdf").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() } // alte Exporte aufräumen
+        val f = File(dir, pdfFileName(recipe))
+        try {
+            f.outputStream().use { PdfExporter(recipe, bitmap).writeTo(it) }
+        } finally {
+            bitmap?.recycle()
+        }
+        return f
+    }
+
     /** Kopiert ein Foto aus der Galerie in den App-Speicher. */
     fun copyImage(uri: Uri, id: String): String? = try {
         context.contentResolver.openInputStream(uri)?.use { writeImage(id, it.readBytes()) }
@@ -92,6 +114,11 @@ class RecipeStore(private val context: Context) {
     companion object {
         const val USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+        fun pdfFileName(recipe: Recipe): String {
+            val base = recipe.title.replace(Regex("[^\\p{L}\\p{N} _-]+"), "").trim().replace(Regex("\\s+"), "_").take(60)
+            return (base.ifEmpty { "Rezept" }) + ".pdf"
+        }
 
         /** Holt die erste URL aus einem Text (z. B. "Schau mal: https://… " beim Teilen). */
         fun extractUrl(text: String): String? {

@@ -17,6 +17,14 @@ Rezepte aus dem Netz holen, mit Bild speichern und übersichtlich zum Kochen anz
      die Originalseite welche hat
    - Link zur **Quelle**
 
+**PDF-Export:** Im Rezept oben auf das Teilen-Symbol tippen:
+- **Als PDF teilen** – direkt per WhatsApp, Mail, Google Drive …
+- **Als PDF speichern …** – Ordner wählen (z. B. Downloads)
+
+Das PDF (A4) hat denselben Aufbau wie die Anzeige: Bild, Titel, Eckdaten, Zutaten, nummerierte
+Zubereitung, „Gut zu wissen“ und Quelle, mit Seitenzahlen. Lange Rezepte laufen sauber über
+mehrere Seiten (`data/PdfExporter.kt`, nutzt Androids eingebautes `PdfDocument`).
+
 Weitere Funktionen: Suche (Name oder Zutat), Bild nachträglich ändern, ganzes Rezept als Text
 teilen, Rezept löschen. Beim Ansehen eines Rezepts bleibt der Bildschirm an.
 

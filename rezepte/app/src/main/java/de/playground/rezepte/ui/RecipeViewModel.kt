@@ -164,6 +164,46 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ------------------------------------------------------------ PDF
+
+    /** Kurze Meldung für die Snackbar (z. B. "PDF gespeichert"). */
+    var message by mutableStateOf<String?>(null)
+
+    /** Erstellt das PDF im Hintergrund und reicht die Datei an [then] weiter (im Haupt-Thread). */
+    fun createPdf(id: String, then: (java.io.File) -> Unit) {
+        val r = recipe(id) ?: return
+        if (busy) return
+        busy = true
+        viewModelScope.launch {
+            try {
+                val f = withContext(Dispatchers.IO) { store.exportPdf(r) }
+                then(f)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message = "PDF konnte nicht erstellt werden."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    /** Speichert das PDF an den vom Nutzer gewählten Ort (Ergebnis von "Datei erstellen"). */
+    fun savePdf(id: String, target: Uri) = createPdf(id) { f ->
+        viewModelScope.launch {
+            message = try {
+                withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openOutputStream(target)?.use { out ->
+                        f.inputStream().use { it.copyTo(out) }
+                    } ?: error("kein Ziel")
+                }
+                "PDF gespeichert"
+            } catch (e: Exception) {
+                "PDF konnte nicht gespeichert werden."
+            }
+        }
+    }
+
     // ------------------------------------------------------------ Verwalten
 
     fun delete(id: String) {

@@ -55,6 +55,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.core.content.FileProvider
+import de.playground.rezepte.data.RecipeStore
 import de.playground.rezepte.model.Recipe
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -63,6 +74,17 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
     val recipe = vm.recipe(recipeId) ?: return
     val ctx = LocalContext.current
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    vm.message?.let { msg ->
+        LaunchedEffect(msg) {
+            snackbar.showSnackbar(msg)
+            vm.message = null
+        }
+    }
+    val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) vm.savePdf(recipeId, uri)
+    }
     // Abgehakte Zutaten (nur solange das Rezept offen ist)
     var checked by rememberSaveable(recipeId) { mutableStateOf(setOf<String>()) }
 
@@ -74,6 +96,7 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text(recipe.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -82,13 +105,51 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
                 },
                 actions = {
                     IconButton(onClick = { vm.navigate(Screen.PickImage(recipeId)) }) { Icon(Icons.Default.Edit, "Bild ändern") }
-                    IconButton(onClick = {
-                        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(Intent.EXTRA_SUBJECT, recipe.title)
-                            .putExtra(Intent.EXTRA_TEXT, recipe.asText())
-                        ctx.startActivity(Intent.createChooser(send, "Rezept teilen"))
-                    }) { Icon(Icons.Default.Share, "Teilen") }
-                    IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Löschen") }
+                    Box {
+                        IconButton(onClick = { menuOpen = true }, enabled = !vm.busy) {
+                            if (vm.busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                            else Icon(Icons.Default.Share, "Teilen & Exportieren")
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Als PDF teilen") },
+                                onClick = {
+                                    menuOpen = false
+                                    vm.createPdf(recipeId) { f ->
+                                        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", f)
+                                        val send = Intent(Intent.ACTION_SEND).setType("application/pdf")
+                                            .putExtra(Intent.EXTRA_STREAM, uri)
+                                            .putExtra(Intent.EXTRA_SUBJECT, recipe.title)
+                                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        ctx.startActivity(Intent.createChooser(send, "PDF teilen"))
+                                    }
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Als PDF speichern …") },
+                                onClick = {
+                                    menuOpen = false
+                                    savePdf.launch(RecipeStore.pdfFileName(recipe))
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Als Text teilen") },
+                                onClick = {
+                                    menuOpen = false
+                                    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                                        .putExtra(Intent.EXTRA_SUBJECT, recipe.title)
+                                        .putExtra(Intent.EXTRA_TEXT, recipe.asText())
+                                    ctx.startActivity(Intent.createChooser(send, "Rezept teilen"))
+                                },
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text("Löschen") },
+                                leadingIcon = { Icon(Icons.Default.Delete, null) },
+                                onClick = { menuOpen = false; confirmDelete = true },
+                            )
+                        }
+                    }
                 },
             )
         },
