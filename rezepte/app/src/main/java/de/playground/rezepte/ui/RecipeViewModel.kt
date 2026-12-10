@@ -257,10 +257,10 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------ Wochenplan
 
+    /** Setzt das Gericht des Tages (max. eins pro Tag – ein vorhandenes wird ersetzt). */
     fun addToDay(day: Int, recipeId: String) {
-        val current = weekPlan.days[day]
-        if (recipeId in current) return
-        savePlan(weekPlan.with(day, current + recipeId))
+        if (weekPlan.days[day] == listOf(recipeId)) return
+        savePlan(weekPlan.with(day, listOf(recipeId)))
     }
 
     fun removeFromDay(day: Int, recipeId: String) =
@@ -415,7 +415,7 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
         val imported = d.recipes.filter { it.id.isNotBlank() }.map { r ->
             r.copy(ingredients = RecipeParser.regroup(r.ingredients, stripSymbols = true), steps = RecipeParser.regroup(r.steps))
         }
-        val plan = WeekPlan(List(7) { d.weekPlan.days.getOrNull(it).orEmpty() })
+        val plan = d.weekPlan.normalized()
         if (replace) {
             persist(imported.sortedByDescending { it.createdAt })
             savePlan(WeekPlan(plan.days.map { day -> day.filter { id -> imported.any { it.id == id } } }))
@@ -427,8 +427,9 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
             val added = imported.filter { it.id !in ids && it.sourceUrl !in urls }
             val all = recipes + added
             persist(all.sortedByDescending { it.createdAt })
+            // Ergänzen: freie Tage bekommen das Gericht aus der Sicherung, belegte bleiben
             savePlan(WeekPlan(List(7) { i ->
-                (weekPlan.days[i] + plan.days[i]).distinct().filter { id -> all.any { it.id == id } }
+                (weekPlan.days[i] + plan.days[i]).filter { id -> all.any { it.id == id } }.take(1)
             }))
             saveShopping(mergeDuplicates(shopping + cleanUp(d.shopping)))
             message = "Ergänzt: ${added.size} neue Rezepte"

@@ -287,7 +287,10 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
             title = { Text("Zum Wochenplan") },
             text = {
                 Column {
-                    Text("An welchen Tagen soll es „${recipe.title}“ geben?", Modifier.padding(bottom = 8.dp))
+                    Text(
+                        "An welchen Tagen soll es „${recipe.title}“ geben? (Ein Gericht pro Tag)",
+                        Modifier.padding(bottom = 8.dp),
+                    )
                     WEEKDAYS.forEachIndexed { i, day ->
                         val on = i in planned
                         Row(
@@ -299,7 +302,20 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
                             Checkbox(checked = on, onCheckedChange = {
                                 if (on) vm.removeFromDay(i, recipeId) else vm.addToDay(i, recipeId)
                             })
-                            Text(day)
+                            Column {
+                                Text(day)
+                                // Ein Gericht pro Tag: zeigen, was beim Ankreuzen ersetzt würde
+                                val other = vm.weekPlan.days[i].firstOrNull()?.takeIf { it != recipeId }?.let { vm.recipe(it) }
+                                if (other != null) {
+                                    Text(
+                                        "ersetzt: ${other.title}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

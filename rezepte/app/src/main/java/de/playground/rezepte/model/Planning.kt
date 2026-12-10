@@ -10,6 +10,9 @@ data class WeekPlan(val days: List<List<String>> = List(7) { emptyList() }) {
     fun with(day: Int, ids: List<String>) = WeekPlan(days.mapIndexed { i, d -> if (i == day) ids else d })
     fun withoutRecipe(id: String) = WeekPlan(days.map { d -> d.filterNot { it == id } })
     val isEmpty get() = days.all { it.isEmpty() }
+
+    /** Genau 7 Tage mit höchstens einem Gericht (ältere Pläne konnten mehrere haben). */
+    fun normalized() = WeekPlan(List(7) { days.getOrNull(it).orEmpty().take(1) })
 }
 
 @Serializable

@@ -110,51 +110,52 @@ fun WeekScreen(vm: RecipeViewModel) {
                     colors = CardDefaults.cardColors(containerColor = pastels.tint(day), contentColor = pastels.onTint),
                     border = if (isToday) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
                 ) {
-                    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                WEEKDAYS[day],
-                                style = MaterialTheme.typography.titleLarge,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            if (isToday) {
-                                Text(
-                                    "heute",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.padding(start = 10.dp)
-                                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
-                                        .padding(horizontal = 10.dp, vertical = 2.dp),
-                                )
-                            }
-                            Spacer(Modifier.weight(1f))
-                            IconButton(onClick = { addToDay = day }) { Icon(Icons.Default.Add, "Gericht hinzufügen") }
-                        }
-                        val ids = plan.days[day]
-                        if (ids.isEmpty()) {
-                            Text(
-                                "Noch nichts geplant",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = pastels.onTint.copy(alpha = 0.6f),
-                            )
-                        }
-                        ids.forEach { id ->
-                            val r = vm.recipe(id) ?: return@forEach
+                    // Ein Gericht pro Tag: rechts immer genau ein Knopf – "+" (leer) oder "×" (geplant).
+                    val r = plan.days[day].firstOrNull()?.let { vm.recipe(it) }
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .then(if (r != null) Modifier.clickable { vm.navigate(Screen.Detail(r.id)) } else Modifier)
+                            .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(WEEKDAYS[day], style = MaterialTheme.typography.titleLarge)
+                                if (isToday) {
+                                    Text(
+                                        "heute",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.padding(start = 10.dp)
+                                            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+                                            .padding(horizontal = 10.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                            if (r != null) {
                                 Text(
                                     "🍽  " + r.title,
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                        .clickable { vm.navigate(Screen.Detail(id)) }
-                                        .padding(vertical = 6.dp),
+                                    modifier = Modifier.padding(top = 4.dp),
                                 )
-                                IconButton(onClick = { vm.removeFromDay(day, id) }) {
-                                    Icon(Icons.Default.Close, "Entfernen", tint = pastels.onTint.copy(alpha = 0.6f))
-                                }
+                            } else {
+                                Text(
+                                    "Noch nichts geplant",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = pastels.onTint.copy(alpha = 0.6f),
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
                             }
+                        }
+                        if (r != null) {
+                            IconButton(onClick = { vm.removeFromDay(day, r.id) }) {
+                                Icon(Icons.Default.Close, "Entfernen", tint = pastels.onTint.copy(alpha = 0.6f))
+                            }
+                        } else {
+                            IconButton(onClick = { addToDay = day }) { Icon(Icons.Default.Add, "Gericht hinzufügen") }
                         }
                     }
                 }

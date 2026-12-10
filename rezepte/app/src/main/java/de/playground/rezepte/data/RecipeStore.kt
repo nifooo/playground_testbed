@@ -101,10 +101,8 @@ class RecipeStore(private val context: Context) {
     private val shoppingSerializer = ListSerializer(ShoppingItem.serializer())
 
     fun loadPlan(): WeekPlan = try {
-        if (planFile.exists()) json.decodeFromString(WeekPlan.serializer(), planFile.readText()).let { p ->
-            // Absicherung: immer genau 7 Tage
-            WeekPlan(List(7) { p.days.getOrNull(it).orEmpty() })
-        } else WeekPlan()
+        if (planFile.exists()) json.decodeFromString(WeekPlan.serializer(), planFile.readText()).normalized()
+        else WeekPlan()
     } catch (e: Exception) {
         WeekPlan()
     }
