@@ -1,0 +1,30 @@
+name: Rezepte APK
+
+on:
+  push:
+    paths:
+      - "rezepte/**"
+      - ".github/workflows/rezepte-apk.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rezepte
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      # Das Android SDK ist auf ubuntu-latest vorinstalliert (ANDROID_HOME gesetzt).
+      - name: Tests und APK bauen
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testReleaseUnitTest assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rezepte-apk
+          path: rezepte/app/build/outputs/apk/release/*.apk

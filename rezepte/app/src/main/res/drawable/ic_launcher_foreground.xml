@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Dampf -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M44,40 C40,36 48,33 44,28 M54,40 C50,36 58,33 54,28 M64,40 C60,36 68,33 64,28" />
+    <!-- Deckel -->
+    <path
+        android:fillColor="#8A2E07"
+        android:pathData="M33,49 L75,49 C75,46 72,44 69,44 L39,44 C36,44 33,46 33,49 Z" />
+    <path
+        android:fillColor="#8A2E07"
+        android:pathData="M50,44 L58,44 L58,42 C58,40.5 56.5,39.5 54,39.5 C51.5,39.5 50,40.5 50,42 Z" />
+    <!-- Topf -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M35,52 L73,52 L71,74 C70.6,77.5 68,80 64.5,80 L43.5,80 C40,80 37.4,77.5 37,74 Z" />
+    <!-- Griffe -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M27,55 L35,55 L35,61 L27,61 C25.5,61 24.5,60 24.5,58 C24.5,56 25.5,55 27,55 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M73,55 L81,55 C82.5,55 83.5,56 83.5,58 C83.5,60 82.5,61 81,61 L73,61 Z" />
+    <!-- Herz -->
+    <path
+        android:fillColor="#E76F51"
+        android:pathData="M54,72 C48,67.5 45,64.5 45,61.5 C45,59 47,57 49.5,57 C51.5,57 53,58.2 54,59.8 C55,58.2 56.5,57 58.5,57 C61,57 63,59 63,61.5 C63,64.5 60,67.5 54,72 Z" />
+</vector>

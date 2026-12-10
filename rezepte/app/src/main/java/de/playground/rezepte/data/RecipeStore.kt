@@ -1,0 +1,103 @@
+package de.playground.rezepte.data
+
+import android.content.Context
+import android.net.Uri
+import de.playground.rezepte.model.Recipe
+import de.playground.rezepte.parse.RecipeParser
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import org.jsoup.Connection
+import org.jsoup.HttpStatusException
+import org.jsoup.Jsoup
+import java.io.File
+import java.io.IOException
+import java.net.UnknownHostException
+
+/** Speichert Rezepte als JSON-Datei und gewählte Bilder als Dateien im App-Speicher. */
+class RecipeStore(private val context: Context) {
+
+    private val file = File(context.filesDir, "recipes.json")
+    private val imageDir = File(context.filesDir, "images").apply { mkdirs() }
+    private val json = Json { ignoreUnknownKeys = true; prettyPrint = false }
+    private val serializer = ListSerializer(Recipe.serializer())
+
+    fun load(): List<Recipe> = try {
+        if (file.exists()) json.decodeFromString(serializer, file.readText()) else emptyList()
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    @Synchronized
+    fun saveAll(recipes: List<Recipe>) {
+        val tmp = File(file.parentFile, "recipes.json.tmp")
+        tmp.writeText(json.encodeToString(serializer, recipes))
+        if (!tmp.renameTo(file)) {
+            file.delete()
+            tmp.renameTo(file)
+        }
+    }
+
+    /** Lädt die Webseite und liest das Rezept aus. Läuft blockierend – im IO-Thread aufrufen. */
+    fun fetchRecipe(url: String): Recipe {
+        val doc = try {
+            connect(url).get()
+        } catch (e: HttpStatusException) {
+            throw IOException(
+                if (e.statusCode == 403 || e.statusCode == 429) "Die Webseite blockiert den Abruf (Fehler ${e.statusCode})."
+                else "Die Webseite antwortet mit Fehler ${e.statusCode}.",
+            )
+        } catch (e: UnknownHostException) {
+            throw IOException("Keine Internetverbindung oder unbekannte Adresse.")
+        } catch (e: org.jsoup.UnsupportedMimeTypeException) {
+            throw IOException("Unter dieser Adresse liegt keine Webseite.")
+        } catch (e: java.net.SocketTimeoutException) {
+            throw IOException("Die Webseite antwortet nicht (Zeitüberschreitung).")
+        }
+        return RecipeParser.parse(doc, doc.location().ifBlank { url })
+    }
+
+    /** Speichert ein Bild aus dem Netz lokal. Gibt den Dateipfad zurück oder null. */
+    fun downloadImage(url: String, referer: String, id: String): String? = try {
+        val bytes = connect(url).referrer(referer).ignoreContentType(true).maxBodySize(15_000_000).execute().bodyAsBytes()
+        if (bytes.size < 500) null else writeImage(id, bytes)
+    } catch (e: Exception) {
+        null
+    }
+
+    /** Kopiert ein Foto aus der Galerie in den App-Speicher. */
+    fun copyImage(uri: Uri, id: String): String? = try {
+        context.contentResolver.openInputStream(uri)?.use { writeImage(id, it.readBytes()) }
+    } catch (e: Exception) {
+        null
+    }
+
+    fun deleteImage(path: String?) {
+        path?.let { File(it).takeIf { f -> f.parentFile == imageDir }?.delete() }
+    }
+
+    private fun writeImage(id: String, bytes: ByteArray): String {
+        // Neuer Dateiname bei jedem Wechsel, damit der Bild-Cache nicht das alte Bild zeigt.
+        val f = File(imageDir, "$id-${System.currentTimeMillis()}.img")
+        f.writeBytes(bytes)
+        return f.absolutePath
+    }
+
+    private fun connect(url: String): Connection = Jsoup.connect(url)
+        .userAgent(USER_AGENT)
+        .header("Accept-Language", "de-DE,de;q=0.9,en;q=0.8")
+        .followRedirects(true)
+        .timeout(20_000)
+        .maxBodySize(10_000_000)
+
+    companion object {
+        const val USER_AGENT =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+        /** Holt die erste URL aus einem Text (z. B. "Schau mal: https://… " beim Teilen). */
+        fun extractUrl(text: String): String? {
+            Regex("https?://[^\\s<>\"]+").find(text)?.let { return it.value.trimEnd('.', ',', ')', '!', '?') }
+            val t = text.trim()
+            return if (t.isNotEmpty() && !t.contains(' ') && t.contains('.')) "https://$t" else null
+        }
+    }
+}

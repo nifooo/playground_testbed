@@ -1,0 +1,48 @@
+# Rezepte (Android)
+
+Rezepte aus dem Netz holen, mit Bild speichern und übersichtlich zum Kochen anzeigen.
+
+## So funktioniert's
+
+1. **„Rezept holen“** antippen und die Adresse (URL) einer Rezeptseite einfügen –
+   oder im Browser auf **Teilen → Rezepte** tippen, dann startet der Import sofort.
+2. Die App lädt die Seite und zeigt **alle gefundenen Bilder**. Du tippst das an, das ins
+   Rezept soll (oder wählst **Eigenes Foto** aus der Galerie bzw. **Ohne Bild**).
+3. Das Rezept wird gespeichert und so angezeigt:
+   - **Bild**
+   - **Zutaten** (mit Gruppen wie „Für den Teig“, falls die Seite welche hat) – antippen hakt ab
+   - **Zubereitung** als durchnummerierte Stichpunkte. Steht auf der Seite alles in einem
+     langen Absatz, wird er in einzelne Sätze/Schritte zerlegt.
+   - **Gut zu wissen**: Tipps, Notizen, Hinweise zu Aufbewahrung, Varianten usw. – sofern
+     die Originalseite welche hat
+   - Link zur **Quelle**
+
+Weitere Funktionen: Suche (Name oder Zutat), Bild nachträglich ändern, ganzes Rezept als Text
+teilen, Rezept löschen. Beim Ansehen eines Rezepts bleibt der Bildschirm an.
+
+## Wie das Rezept erkannt wird (`parse/RecipeParser.kt`)
+
+1. **schema.org-Recipe als JSON-LD** – haben fast alle großen Rezeptseiten (Chefkoch, Lecker,
+   Food-Blogs mit WP Recipe Maker / Tasty Recipes …). Liefert Titel, Zutaten, Schritte
+   (inkl. Abschnitte und `HowToTip`-Tipps), Portionen und Zeiten.
+2. **Microdata** (`itemprop="recipeIngredient"` …) als Ersatz.
+3. **Heuristik** über Überschriften wie „Zutaten“, „Zubereitung“, „Tipp“, „Notizen“,
+   „Aufbewahrung“ – Navigation, Kommentare und Seitenleisten werden ignoriert.
+
+Bilder kommen aus dem Rezept selbst (auch Schrittbilder), `og:image` und den Bildern im
+Artikel; Logos, Icons und Mini-Bilder werden herausgefiltert. Das gewählte Bild wird lokal
+gespeichert, damit es auch offline angezeigt wird. Alle Rezepte liegen als JSON im App-Speicher.
+
+Manche Seiten sperren automatische Abrufe – dann zeigt die App eine Fehlermeldung.
+
+## Bauen
+
+```bash
+./gradlew testReleaseUnitTest assembleRelease   # -> app/build/outputs/apk/release/app-release.apk
+```
+
+Der Release-Build ist mit dem Debug-Schlüssel signiert, damit er sich direkt installieren lässt
+(„Installation aus unbekannten Quellen“ erlauben). Bei jedem Push baut der GitHub-Workflow
+*Rezepte APK* die APK und hängt sie als Artefakt an.
+
+Technik: Kotlin, Jetpack Compose (Material 3), jsoup, Coil, kotlinx.serialization.
