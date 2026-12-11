@@ -289,7 +289,12 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
         }
     }
 
-    if (bringAsk) BringFallbackDialog(recipe, onSent = {}, onDismiss = { bringAsk = false })
+    if (bringAsk) BringFallbackDialog(
+        recipe,
+        onSent = {},
+        onAddToShopping = { vm.addRecipeToShopping(recipeId) },
+        onDismiss = { bringAsk = false },
+    )
 
     if (planDialog) {
         val planned = vm.daysOf(recipeId)

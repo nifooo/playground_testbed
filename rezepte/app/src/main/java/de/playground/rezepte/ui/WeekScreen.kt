@@ -317,7 +317,12 @@ private fun BringDialog(vm: RecipeViewModel, onDismiss: () -> Unit) {
     )
     askFor?.let { id ->
         vm.recipe(id)?.let { r ->
-            BringFallbackDialog(r, onSent = { sent = sent + id }, onDismiss = { askFor = null })
+            BringFallbackDialog(
+                r,
+                onSent = { sent = sent + id },
+                onAddToShopping = { vm.addRecipeToShopping(id) },
+                onDismiss = { askFor = null },
+            )
         }
     }
 }

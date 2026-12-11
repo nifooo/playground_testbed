@@ -57,7 +57,8 @@ die Zutaten selbst von der Original-Rezeptseite, und du übernimmst sie auf dein
   ein Rezept pro Aufruf), gesendete bekommen ein Häkchen.
 
 Bring! braucht das Rezept auf der Webseite im Standardformat (schema.org). Hat eine Seite das
-nicht, zeigt die App vorher einen Hinweis mit „Trotzdem versuchen“ oder „Als Text teilen“.
+nicht, zeigt die App vorher einen Hinweis mit „Trotzdem versuchen“ oder „Auf App-Einkaufsliste“
+(eine Zutatenliste als geteilten Text nimmt Bring! nicht an).
 Druckansichten (`…/wprm_print/…`) werden beim Import und beim Senden durch den Original-Artikel
 ersetzt, soweit er sich finden lässt.
 
