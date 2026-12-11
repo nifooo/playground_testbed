@@ -103,6 +103,13 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
                                 onClick = { menuOpen = false; planDialog = true },
                             )
                             DropdownMenuItem(
+                                text = { Text("An Bring! senden") },
+                                onClick = {
+                                    menuOpen = false
+                                    if (!sendToBring(ctx, recipe)) vm.message = "Kein Browser zum Öffnen gefunden."
+                                },
+                            )
+                            DropdownMenuItem(
                                 text = { Text("Auf die Einkaufsliste") },
                                 enabled = recipe.ingredients.isNotEmpty(),
                                 onClick = { menuOpen = false; vm.addRecipeToShopping(recipeId) },

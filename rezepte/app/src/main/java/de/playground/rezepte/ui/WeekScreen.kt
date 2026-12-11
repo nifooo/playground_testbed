@@ -46,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +62,7 @@ fun WeekScreen(vm: RecipeViewModel) {
     var addToDay by rememberSaveable { mutableStateOf<Int?>(null) }
     var askShopping by rememberSaveable { mutableStateOf(false) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
+    var bringDialog by rememberSaveable { mutableStateOf(false) }
     val pdf = rememberPdfActions(vm, PdfDoc.Week, "Wochenplan")
     val plan = vm.weekPlan
     // Calendar: Sonntag = 1 … Samstag = 7  →  Montag = 0 … Sonntag = 6
@@ -84,6 +86,10 @@ fun WeekScreen(vm: RecipeViewModel) {
                         DropdownMenuItem(text = { Text("Einkaufsliste erstellen") }, enabled = !plan.isEmpty, onClick = {
                             menuOpen = false
                             if (vm.shopping.isEmpty()) vm.shoppingFromWeek(replace = true) else askShopping = true
+                        })
+                        DropdownMenuItem(text = { Text("An Bring! senden …") }, enabled = !plan.isEmpty, onClick = {
+                            menuOpen = false
+                            bringDialog = true
                         })
                         DropdownMenuItem(text = { Text("Als PDF teilen") }, onClick = { menuOpen = false; pdf.share() })
                         DropdownMenuItem(text = { Text("Als PDF speichern …") }, onClick = { menuOpen = false; pdf.save() })
@@ -190,6 +196,8 @@ fun WeekScreen(vm: RecipeViewModel) {
         )
     }
 
+    if (bringDialog) BringDialog(vm) { bringDialog = false }
+
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
@@ -246,5 +254,56 @@ fun RecipePickerDialog(
         },
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}
+
+/**
+ * Wochenplan an Bring!: Bring! importiert ein Rezept pro Aufruf – daher ein Knopf je Gericht.
+ * Schon gesendete Gerichte bekommen ein Häkchen.
+ */
+@Composable
+private fun BringDialog(vm: RecipeViewModel, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    var sent by rememberSaveable { mutableStateOf(listOf<String>()) }
+    val dishes = vm.weekPlan.days.mapIndexedNotNull { i, ids ->
+        ids.firstOrNull()?.let { vm.recipe(it) }?.let { WEEKDAYS[i] to it }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("An Bring! senden") },
+        text = {
+            Column {
+                Text(
+                    "Tippe auf ein Gericht: Bring! öffnet sich mit dem Rezept und du übernimmst die Zutaten " +
+                        "auf deine Liste. Danach zurück in diese App und das nächste Gericht.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
+                LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                    items(dishes) { (day, r) ->
+                        val done = r.id in sent
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                if (sendToBring(ctx, r)) sent = sent + r.id
+                            }.padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(day, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(r.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                            Text(
+                                if (done) "✓ gesendet" else "Senden",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (done) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(start = 12.dp),
+                            )
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Fertig") } },
     )
 }

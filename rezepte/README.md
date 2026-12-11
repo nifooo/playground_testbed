@@ -48,6 +48,17 @@ Abhaken über **⋮**.
 Weitere Funktionen: Sortieren (Neueste, Älteste, A–Z, Z–A – wird gemerkt), Suche (Name oder Zutat), Bild nachträglich ändern, ganzes Rezept als Text
 teilen, Rezept löschen. Beim Ansehen eines Rezepts bleibt der Bildschirm an.
 
+## An Bring! senden
+
+Über den offiziellen Rezept-Import von Bring!: Die Bring!-App öffnet sich mit dem Rezept, liest
+die Zutaten selbst von der Original-Rezeptseite, und du übernimmst sie auf deine Bring!-Liste.
+- Im Rezept: **⋮ → An Bring! senden**
+- Im Wochenplan: **⋮ → An Bring! senden …** – ein Knopf pro geplantem Gericht (Bring! importiert
+  ein Rezept pro Aufruf), gesendete bekommen ein Häkchen.
+
+Die Portionen werden aus dem Rezept übernommen (sonst 4). Die Aufteilung und Kategorien der
+App-eigenen Einkaufsliste kommen dabei nicht mit – Bring! sortiert selbst (`data/Bring.kt`).
+
 ## Daten sichern & wiederherstellen
 
 Reiter **Rezepte → ⋮ → Daten exportieren …** speichert alles als eine ZIP-Datei (z. B. in
