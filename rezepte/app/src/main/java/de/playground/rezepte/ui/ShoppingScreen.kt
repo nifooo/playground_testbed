@@ -91,6 +91,10 @@ fun ShoppingScreen(vm: RecipeViewModel) {
                         else Icon(Icons.Default.MoreVert, "Mehr")
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(text = { Text("An Bring! senden") }, enabled = done < items.size, onClick = {
+                            menuOpen = false
+                            vm.sendShoppingToBring()
+                        })
                         DropdownMenuItem(text = { Text("Als PDF teilen") }, enabled = items.isNotEmpty(), onClick = {
                             menuOpen = false
                             pdf.share()
@@ -108,6 +112,18 @@ fun ShoppingScreen(vm: RecipeViewModel) {
                             menuOpen = false
                             confirmClear = true
                         })
+                        vm.bringEmail?.let { mail ->
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text("Von Bring! abmelden")
+                                        Text(mail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                },
+                                onClick = { menuOpen = false; vm.bringLogout() },
+                            )
+                        }
                     }
                 },
             )
@@ -183,6 +199,8 @@ fun ShoppingScreen(vm: RecipeViewModel) {
             )
         }
     }
+
+    BringDialogs(vm)
 
     if (confirmClear) {
         AlertDialog(

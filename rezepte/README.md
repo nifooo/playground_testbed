@@ -65,6 +65,20 @@ ersetzt, soweit er sich finden lässt.
 Die Portionen werden aus dem Rezept übernommen (sonst 4). Die Aufteilung und Kategorien der
 App-eigenen Einkaufsliste kommen dabei nicht mit – Bring! sortiert selbst (`data/Bring.kt`).
 
+
+### Einkaufsliste an Bring! senden (mit Bring!-Login)
+
+In der Einkaufsliste: **⋮ → An Bring! senden**. Alle offenen Einträge landen direkt auf deiner
+Bring!-Liste – als Artikelname mit der Menge als Beschreibung (z. B. „Möhren“ / „150 g“); gleiche
+Zutaten werden zusammengefasst. Funktioniert auch für Rezepte von Seiten ohne Standardformat.
+
+- Beim ersten Mal fragt die App nach E-Mail und Passwort deines Bring!-Kontos und – bei mehreren
+  Listen – nach der Zielliste. Das Login wird **nur auf dem Handy** verschlüsselt gespeichert
+  (Schlüssel im Android-Keystore) und ist nicht Teil der Daten-Sicherung.
+- Abmelden: **⋮ → Von Bring! abmelden** in der Einkaufsliste.
+- Achtung: Das nutzt die **inoffizielle** Bring!-Schnittstelle (wie Home Assistant / Mealie).
+  Bring! kann sie jederzeit ändern (`data/BringClient.kt`, `data/BringCredentials.kt`).
+
 ## Daten sichern & wiederherstellen
 
 Reiter **Rezepte → ⋮ → Daten exportieren …** speichert alles als eine ZIP-Datei (z. B. in

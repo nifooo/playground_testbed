@@ -10,6 +10,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.playground.rezepte.data.Backup
 import de.playground.rezepte.data.BackupData
+import de.playground.rezepte.data.BringClient
+import de.playground.rezepte.data.BringCredentials
 import de.playground.rezepte.data.RecipeStore
 import de.playground.rezepte.data.writeShoppingPdf
 import de.playground.rezepte.data.writeWeekPdf
@@ -51,6 +53,12 @@ sealed interface PdfDoc {
     data object Shopping : PdfDoc
 }
 
+/** Schritte beim Senden der Einkaufsliste an Bring!. */
+sealed interface BringStep {
+    data class Login(val error: String? = null, val working: Boolean = false) : BringStep
+    data class ChooseList(val lists: List<BringClient.BringList>) : BringStep
+}
+
 sealed interface ImportState {
     data object Idle : ImportState
     data object Loading : ImportState
@@ -60,6 +68,7 @@ sealed interface ImportState {
 class RecipeViewModel(app: Application) : AndroidViewModel(app) {
 
     private val store = RecipeStore(app)
+    private val bringCreds = BringCredentials(app)
 
     var recipes by mutableStateOf<List<Recipe>>(emptyList())
         private set
@@ -122,6 +131,7 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
             weekPlan = withContext(Dispatchers.IO) { store.loadPlan() }
             val loaded = withContext(Dispatchers.IO) { store.loadShopping() }
             shopping = cleanUp(loaded)
+            bringEmail = withContext(Dispatchers.IO) { bringCreds.email() }
             if (shopping != loaded) saveShopping(shopping)
         }
     }
@@ -475,6 +485,101 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
         pendingImport = null
         val keep = recipes
         viewModelScope.launch(writer) { store.cleanupImages(keep) }
+    }
+
+    // ------------------------------------------------------------ Einkaufsliste → Bring! (inoffizielle Schnittstelle)
+
+    var bringStep by mutableStateOf<BringStep?>(null)
+        private set
+
+    var bringEmail by mutableStateOf<String?>(null)
+        private set
+
+    /** Offene Einträge der Einkaufsliste an Bring! senden – fragt bei Bedarf nach Login bzw. Liste. */
+    fun sendShoppingToBring() {
+        if (busy) return
+        if (BringClient.toBringItems(shopping).isEmpty()) {
+            message = "Keine offenen Einträge zum Senden."
+            return
+        }
+        busy = true
+        viewModelScope.launch {
+            val creds = withContext(Dispatchers.IO) { bringCreds.load() }
+            if (creds == null) {
+                busy = false
+                bringStep = BringStep.Login()
+                return@launch
+            }
+            runBring(creds.first, creds.second, listUuid = bringCreds.listUuid)
+        }
+    }
+
+    fun bringLogin(email: String, password: String) {
+        bringStep = BringStep.Login(working = true)
+        viewModelScope.launch { runBring(email.trim(), password, listUuid = null, saveLogin = true) }
+    }
+
+    fun chooseBringList(list: BringClient.BringList) {
+        bringStep = null
+        bringCreds.listUuid = list.uuid
+        sendShoppingToBring()
+    }
+
+    fun dismissBring() {
+        bringStep = null
+        busy = false
+    }
+
+    fun bringLogout() {
+        bringCreds.clear()
+        bringEmail = null
+        message = "Von Bring! abgemeldet"
+    }
+
+    private suspend fun runBring(email: String, password: String, listUuid: String?, saveLogin: Boolean = false) {
+        busy = true
+        val items = BringClient.toBringItems(shopping)
+        try {
+            val result = withContext(Dispatchers.IO) {
+                val client = BringClient(email, password)
+                client.login()
+                if (saveLogin) bringCreds.save(email, password)
+                val lists = client.lists()
+                val target = lists.firstOrNull { it.uuid == listUuid } ?: lists.singleOrNull()
+                if (target == null) return@withContext lists
+                client.addItems(target.uuid, items)
+                bringCreds.listUuid = target.uuid
+                target
+            }
+            when (result) {
+                is BringClient.BringList -> {
+                    bringStep = null
+                    message = "${items.size} Artikel an Bring! gesendet (Liste „${result.name}“)"
+                }
+                is List<*> -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val lists = result as List<BringClient.BringList>
+                    if (lists.isEmpty()) {
+                        bringStep = null
+                        message = "In deinem Bring!-Konto gibt es keine Liste."
+                    } else {
+                        bringStep = BringStep.ChooseList(lists)
+                    }
+                }
+            }
+            if (saveLogin) bringEmail = email
+        } catch (e: BringClient.AuthFailed) {
+            if (!saveLogin) withContext(Dispatchers.IO) { bringCreds.clear() }
+            bringEmail = null
+            bringStep = BringStep.Login(error = e.message)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            bringStep = if (saveLogin) BringStep.Login(error = e.message ?: "Verbindung zu Bring! fehlgeschlagen.") else null
+            if (!saveLogin) message = e.message ?: "Verbindung zu Bring! fehlgeschlagen."
+        } finally {
+            busy = false
+        }
     }
 
     // ------------------------------------------------------------ Verwalten
