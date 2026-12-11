@@ -20,6 +20,7 @@ import java.util.UUID
  *  - POST v2/bringauth                      → Anmeldung mit E-Mail/Passwort
  *  - GET  bringusers/{uuid}/lists           → Listen des Nutzers
  *  - PUT  v2/bringlists/{listUuid}/items    → Artikel hinzufügen (Batch)
+ *  - PUT  v2/bringlists/{listUuid}          → Ausweichweg, ein Artikel pro Anfrage
  * Bring! kann diese Schnittstelle jederzeit ändern.
  */
 class BringClient(private val email: String, private val password: String) {
@@ -77,18 +78,44 @@ class BringClient(private val email: String, private val password: String) {
             })
             put("sender", "")
         }
-        val r = request("v2/bringlists/$listUuid/items", Connection.Method.PUT)
-            .header("Content-Type", "application/json; charset=UTF-8")
+        val batch = request("v2/bringlists/$listUuid/items", Connection.Method.PUT)
+            .header("Content-Type", "application/json")
             .requestBody(body.toString())
             .execute()
-        check(r, "Artikel senden")
+        if (batch.statusCode() in 200..299) return
+        if (batch.statusCode() == 401) throw AuthFailed()
+
+        // Ausweichweg: ältere Schnittstelle, ein Artikel pro Anfrage (Formular-Daten)
+        for ((name, spec) in items) {
+            val r = request("v2/bringlists/$listUuid", Connection.Method.PUT)
+                .data("uuid", listUuid)
+                .data("purchase", name)
+                .data("specification", spec)
+                .data("recently", "")
+                .data("remove", "")
+                .data("sender", "null")
+                .execute()
+            if (r.statusCode() == 401) throw AuthFailed()
+            if (r.statusCode() !in 200..299) {
+                throw IOException(
+                    "Bring! meldet Fehler ${batch.statusCode()}${batch.detail()} / ${r.statusCode()}${r.detail()} (Artikel senden).",
+                )
+            }
+        }
     }
+
+    /** Zusatzinfos für die Fehlermeldung (Weiterleitung, erlaubte Methoden). */
+    private fun Connection.Response.detail(): String = listOfNotNull(
+        header("Allow")?.let { "erlaubt: $it" },
+        header("Location")?.let { "→ $it" },
+    ).joinToString(", ").let { if (it.isEmpty()) "" else " [$it]" }
 
     private fun request(path: String, method: Connection.Method, authorized: Boolean = true): Connection {
         val c = Jsoup.connect(BASE + path)
             .method(method)
             .ignoreContentType(true)
             .ignoreHttpErrors(true)
+            .followRedirects(false)
             .timeout(20_000)
             .header("X-BRING-API-KEY", API_KEY)
             .header("X-BRING-CLIENT", "android")
