@@ -265,6 +265,7 @@ fun RecipePickerDialog(
 private fun BringDialog(vm: RecipeViewModel, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     var sent by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var askFor by rememberSaveable { mutableStateOf<String?>(null) }
     val dishes = vm.weekPlan.days.mapIndexedNotNull { i, ids ->
         ids.firstOrNull()?.let { vm.recipe(it) }?.let { WEEKDAYS[i] to it }
     }
@@ -284,13 +285,21 @@ private fun BringDialog(vm: RecipeViewModel, onDismiss: () -> Unit) {
                         val done = r.id in sent
                         Row(
                             Modifier.fillMaxWidth().clickable {
-                                if (sendToBring(ctx, r)) sent = sent + r.id
+                                if (!r.likelyStructured) askFor = r.id
+                                else if (sendToBring(ctx, r)) sent = sent + r.id
                             }.padding(vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(day, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(r.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                if (!r.likelyStructured) {
+                                    Text(
+                                        "⚠ Seite ohne Standardformat – Bring! kann sie evtl. nicht lesen",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                             Text(
                                 if (done) "✓ gesendet" else "Senden",
@@ -306,4 +315,9 @@ private fun BringDialog(vm: RecipeViewModel, onDismiss: () -> Unit) {
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Fertig") } },
     )
+    askFor?.let { id ->
+        vm.recipe(id)?.let { r ->
+            BringFallbackDialog(r, onSent = { sent = sent + id }, onDismiss = { askFor = null })
+        }
+    }
 }

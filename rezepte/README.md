@@ -56,6 +56,11 @@ die Zutaten selbst von der Original-Rezeptseite, und du übernimmst sie auf dein
 - Im Wochenplan: **⋮ → An Bring! senden …** – ein Knopf pro geplantem Gericht (Bring! importiert
   ein Rezept pro Aufruf), gesendete bekommen ein Häkchen.
 
+Bring! braucht das Rezept auf der Webseite im Standardformat (schema.org). Hat eine Seite das
+nicht, zeigt die App vorher einen Hinweis mit „Trotzdem versuchen“ oder „Als Text teilen“.
+Druckansichten (`…/wprm_print/…`) werden beim Import und beim Senden durch den Original-Artikel
+ersetzt, soweit er sich finden lässt.
+
 Die Portionen werden aus dem Rezept übernommen (sonst 4). Die Aufteilung und Kategorien der
 App-eigenen Einkaufsliste kommen dabei nicht mit – Bring! sortiert selbst (`data/Bring.kt`).
 

@@ -1,5 +1,6 @@
 package de.playground.rezepte.data
 
+import de.playground.rezepte.parse.RecipeParser
 import java.net.URLEncoder
 
 /**
@@ -15,11 +16,14 @@ object Bring {
     fun importLink(recipeUrl: String, servings: String?): String {
         val portions = portionsOf(servings) ?: 4
         return DEEPLINK +
-            "?url=" + URLEncoder.encode(recipeUrl, "UTF-8") +
+            "?url=" + URLEncoder.encode(bringUrl(recipeUrl), "UTF-8") +
             "&source=web" +
             "&baseQuantity=$portions" +
             "&requestedQuantity=$portions"
     }
+
+    /** Druckansichten haben meist kein Standardformat – dann besser den Original-Artikel schicken. */
+    fun bringUrl(recipeUrl: String): String = RecipeParser.guessOriginalFromPrintUrl(recipeUrl) ?: recipeUrl
 
     /** "4 Portionen", "für 6 Personen", "2-3" → erste Zahl (1–50). */
     fun portionsOf(servings: String?): Int? =

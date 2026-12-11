@@ -72,6 +72,7 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var planDialog by rememberSaveable { mutableStateOf(false) }
+    var bringAsk by rememberSaveable { mutableStateOf(false) }
     val pdf = rememberPdfActions(vm, PdfDoc.OfRecipe(recipeId), recipe.title)
     // Abgehakte Zutaten (nur solange das Rezept offen ist)
     var checked by rememberSaveable(recipeId) { mutableStateOf(setOf<String>()) }
@@ -106,7 +107,8 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
                                 text = { Text("An Bring! senden") },
                                 onClick = {
                                     menuOpen = false
-                                    if (!sendToBring(ctx, recipe)) vm.message = "Kein Browser zum Öffnen gefunden."
+                                    if (!recipe.likelyStructured) bringAsk = true
+                                    else if (!sendToBring(ctx, recipe)) vm.message = "Kein Browser zum Öffnen gefunden."
                                 },
                             )
                             DropdownMenuItem(
@@ -286,6 +288,8 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
             }
         }
     }
+
+    if (bringAsk) BringFallbackDialog(recipe, onSent = {}, onDismiss = { bringAsk = false })
 
     if (planDialog) {
         val planned = vm.daysOf(recipeId)

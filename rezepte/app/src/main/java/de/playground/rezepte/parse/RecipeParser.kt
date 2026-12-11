@@ -120,7 +120,39 @@ object RecipeParser {
             prepTime = prep,
             cookTime = cook,
             totalTime = total,
+            structured = node != null,
         )
+    }
+
+    // ---------------------------------------------------------------- Druckansicht → Original
+
+    private val PRINT_PATH = Regex("/(wprm_print|print|drucken)(/|$)|[?&](print|wprm_print)=", RegexOption.IGNORE_CASE)
+    private val WPRM_PRINT_SLUG = Regex("^(https?://[^/]+)/wprm_print/([a-z0-9-]*[a-z][a-z0-9-]*)/?(\\?.*)?$", RegexOption.IGNORE_CASE)
+
+    fun isPrintUrl(url: String) = PRINT_PATH.containsMatchIn(url)
+
+    /** "https://x.de/wprm_print/rote-bete-salat" → "https://x.de/rote-bete-salat/" (übliche WordPress-Adresse). */
+    fun guessOriginalFromPrintUrl(url: String): String? =
+        WPRM_PRINT_SLUG.find(url)?.let { "${it.groupValues[1]}/${it.groupValues[2]}/" }
+
+    /**
+     * Mögliche Adressen des Original-Artikels zu einer Druckansicht – die Druckseite hat oft
+     * kein Rezept im Standardformat, der Artikel schon.
+     */
+    fun originalArticleCandidates(doc: Document, url: String): List<String> {
+        if (!isPrintUrl(url)) return emptyList()
+        val host = try { java.net.URI(url).host } catch (e: Exception) { null } ?: return emptyList()
+        val found = listOfNotNull(
+            doc.selectFirst("link[rel=canonical]")?.absUrl("href"),
+            doc.selectFirst("meta[property=og:url]")?.absUrl("content"),
+        ) + doc.select("a[href]").filter {
+            // WP Recipe Maker: "Zurück"-Link zum Artikel
+            it.id().contains("back", true) || it.className().contains("back", true)
+        }.map { it.absUrl("href") } + listOfNotNull(guessOriginalFromPrintUrl(url))
+        return found.filter { u ->
+            u.startsWith("http") && !isPrintUrl(u) && u.trimEnd('/') != url.trimEnd('/') &&
+                (try { java.net.URI(u).host } catch (e: Exception) { null }) == host
+        }.distinct().take(3)
     }
 
     // ---------------------------------------------------------------- JSON-LD

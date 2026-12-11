@@ -56,7 +56,17 @@ class RecipeStore(private val context: Context) {
         } catch (e: java.net.SocketTimeoutException) {
             throw IOException("Die Webseite antwortet nicht (Zeitüberschreitung).")
         }
-        return RecipeParser.parse(doc, doc.location().ifBlank { url })
+        val location = doc.location().ifBlank { url }
+        if (RecipeParser.findJsonLdRecipe(doc) == null) {
+            // Druckansicht? Dann den Original-Artikel versuchen – der hat meist das Standardformat.
+            for (alt in RecipeParser.originalArticleCandidates(doc, location)) {
+                val altDoc = try { connect(alt).get() } catch (e: Exception) { continue }
+                if (RecipeParser.findJsonLdRecipe(altDoc) != null) {
+                    return RecipeParser.parse(altDoc, altDoc.location().ifBlank { alt })
+                }
+            }
+        }
+        return RecipeParser.parse(doc, location)
     }
 
     /** Speichert ein Bild aus dem Netz lokal. Gibt den Dateipfad zurück oder null. */

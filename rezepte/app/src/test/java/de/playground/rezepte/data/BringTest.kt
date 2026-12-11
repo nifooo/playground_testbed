@@ -22,4 +22,13 @@ class BringTest {
         assertEquals(null, Bring.portionsOf(null))
         assertEquals(null, Bring.portionsOf("500 Stück"))
     }
+
+    @Test
+    fun printViewIsReplacedByArticle() {
+        assertEquals(
+            "https://api.getbring.com/rest/bringrecipes/deeplink?url=https%3A%2F%2Femmikochteinfach.de%2Frote-bete-salat%2F" +
+                "&source=web&baseQuantity=4&requestedQuantity=4",
+            Bring.importLink("https://emmikochteinfach.de/wprm_print/rote-bete-salat", null),
+        )
+    }
 }

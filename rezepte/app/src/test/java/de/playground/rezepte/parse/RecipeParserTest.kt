@@ -167,4 +167,35 @@ class RecipeParserTest {
         assertEquals("330 ml Möhrensaft (ungesüßt)", r.ingredients[2].items[1])
         assertEquals(listOf("Für den Teig alle Zutaten verrühren.", "Backen."), r.steps.single().items)
     }
+
+    @Test
+    fun structuredFlag() {
+        val ld = """<html><head><script type="application/ld+json">{"@type":"Recipe","name":"X","recipeIngredient":["1 Ei"]}</script></head></html>"""
+        assertEquals(true, RecipeParser.parse(ld, "https://e.de/x").structured)
+        val plain = "<html><body><h2>Zutaten</h2><ul><li>1 Gurke</li></ul><h2>Zubereitung</h2><p>Braten.</p></body></html>"
+        assertEquals(false, RecipeParser.parse(plain, "https://e.de/y").structured)
+    }
+
+    @Test
+    fun printViewLeadsToOriginalArticle() {
+        val url = "https://emmikochteinfach.de/wprm_print/rote-bete-salat-mit-feta-und-walnuessen"
+        assertEquals(
+            "https://emmikochteinfach.de/rote-bete-salat-mit-feta-und-walnuessen/",
+            RecipeParser.guessOriginalFromPrintUrl(url),
+        )
+        assertEquals(null, RecipeParser.guessOriginalFromPrintUrl("https://www.gaumenfreundin.de/wprm_print/40679"))
+        assertEquals(null, RecipeParser.guessOriginalFromPrintUrl("https://blogibon.de/bibimbap-rezept/"))
+
+        val doc = org.jsoup.Jsoup.parse(
+            """<html><head><link rel="canonical" href="https://emmikochteinfach.de/wprm_print/rote-bete-salat-mit-feta-und-walnuessen">
+               </head><body><a id="wprm-print-button-back" href="https://emmikochteinfach.de/rote-bete-salat/">Zurück</a>
+               <a href="https://ads.example/x">Werbung</a></body></html>""",
+            url,
+        )
+        assertEquals(
+            listOf("https://emmikochteinfach.de/rote-bete-salat/", "https://emmikochteinfach.de/rote-bete-salat-mit-feta-und-walnuessen/"),
+            RecipeParser.originalArticleCandidates(doc, url),
+        )
+        assertEquals(emptyList<String>(), RecipeParser.originalArticleCandidates(doc, "https://blogibon.de/bibimbap-rezept/"))
+    }
 }

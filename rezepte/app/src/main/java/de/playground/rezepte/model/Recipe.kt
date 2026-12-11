@@ -29,4 +29,13 @@ data class Recipe(
     val cookTime: String? = null,
     val totalTime: String? = null,
     val createdAt: Long = 0L,
-)
+    /**
+     * Hatte die Webseite das Rezept im Standardformat (schema.org JSON-LD)? Nur dann kann
+     * z. B. Bring! es lesen. null = unbekannt (vor dieser Funktion importiert).
+     */
+    val structured: Boolean? = null,
+) {
+    /** Ohne gespeicherte Info: Portionen/Zeiten kommen bei uns nur aus dem Standardformat. */
+    val likelyStructured: Boolean
+        get() = structured ?: (servings != null || totalTime != null || prepTime != null || cookTime != null)
+}
