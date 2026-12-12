@@ -104,7 +104,7 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
                                 onClick = { menuOpen = false; planDialog = true },
                             )
                             DropdownMenuItem(
-                                text = { Text("An Bring! senden") },
+                                text = { Text("In Bring! öffnen") },
                                 onClick = {
                                     menuOpen = false
                                     if (!recipe.likelyStructured) bringAsk = true

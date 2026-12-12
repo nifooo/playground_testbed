@@ -37,9 +37,9 @@ fun BringFallbackDialog(
         text = {
             androidx.compose.material3.Text(
                 "Bring! lädt die Zutaten selbst von der Original-Webseite. Diese Seite enthält das Rezept " +
-                    "aber nicht im dafür nötigen Standardformat – und eine Zutatenliste als Text nimmt " +
-                    "Bring! leider nicht an.\n\n" +
-                    "Du kannst es trotzdem versuchen oder die Zutaten auf die Einkaufsliste dieser App setzen.",
+                    "aber nicht im dafür nötigen Standardformat.\n\n" +
+                    "Du kannst es trotzdem versuchen oder die Zutaten auf die Einkaufsliste dieser App setzen " +
+                    "– von dort schickt sie „⋮ → An Bring! senden“ direkt in deine Bring!-Liste.",
             )
         },
         confirmButton = {

@@ -87,7 +87,7 @@ fun WeekScreen(vm: RecipeViewModel) {
                             menuOpen = false
                             if (vm.shopping.isEmpty()) vm.shoppingFromWeek(replace = true) else askShopping = true
                         })
-                        DropdownMenuItem(text = { Text("An Bring! senden …") }, enabled = !plan.isEmpty, onClick = {
+                        DropdownMenuItem(text = { Text("In Bring! öffnen …") }, enabled = !plan.isEmpty, onClick = {
                             menuOpen = false
                             bringDialog = true
                         })
@@ -259,7 +259,7 @@ fun RecipePickerDialog(
 
 /**
  * Wochenplan an Bring!: Bring! importiert ein Rezept pro Aufruf – daher ein Knopf je Gericht.
- * Schon gesendete Gerichte bekommen ein Häkchen.
+ * Schon geöffnete Gerichte bekommen ein Häkchen.
  */
 @Composable
 private fun BringDialog(vm: RecipeViewModel, onDismiss: () -> Unit) {
@@ -271,7 +271,7 @@ private fun BringDialog(vm: RecipeViewModel, onDismiss: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("An Bring! senden") },
+        title = { Text("In Bring! öffnen") },
         text = {
             Column {
                 Text(
@@ -302,7 +302,7 @@ private fun BringDialog(vm: RecipeViewModel, onDismiss: () -> Unit) {
                                 }
                             }
                             Text(
-                                if (done) "✓ gesendet" else "Senden",
+                                if (done) "✓ geöffnet" else "Öffnen",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = if (done) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(start = 12.dp),
