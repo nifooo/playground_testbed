@@ -198,4 +198,40 @@ class RecipeParserTest {
         )
         assertEquals(emptyList<String>(), RecipeParser.originalArticleCandidates(doc, "https://blogibon.de/bibimbap-rezept/"))
     }
+
+    @Test
+    fun customLayoutWithClassNames() {
+        // Eigenes Layout ohne Standardformat: Zutaten/Schritte nur über Klassennamen erkennbar,
+        // Mobil- und Desktop-Fassung doppelt vorhanden.
+        val steps = """
+            <table><tr class="step-content-tr"><td class="step-content-td">1.</td>
+              <td class="step-content-td"><p>Zuerst die Brühe mit der Paste aufkochen und das Gemüse darin garen.</p></td></tr>
+            <tr class="step-content-tr"><td class="step-content-td">2.</td>
+              <td class="step-content-td"><p>Dann die Nudeln garen.</p></td></tr></table>
+        """
+        val html = """
+            <html><head><title>Suppe - Blog</title></head><body>
+            <h1>Suppe</h1><div class="recipe-time">circa 45 Minuten</div>
+            <div class="mobile">$steps</div>
+            <div class="recipe-ingredients-desktop">
+              <div class="recipe-ingredients-desktop-headline">Ihr braucht für<br>4 Personen:</div>
+              <div class="recipe-ingredients-desktop-list">
+                <div class="recipe-ingredients-desktop-line"> 600 g Hähnchen </div>
+                <div class="recipe-ingredients-desktop-line"> 2 EL Misopaste </div>
+                <div class="recipe-ingredients-desktop-line">   Koriander </div>
+              </div>
+            </div>
+            <div class="recipe-step-list-desktop-headline">Und so einfach geht's:</div>
+            <div class="recipe-step-list-desktop">$steps</div>
+            </body></html>
+        """.trimIndent()
+        val r = RecipeParser.parse(html, "https://example.org/rezept/suppe/")
+        assertEquals(listOf("600 g Hähnchen", "2 EL Misopaste", "Koriander"), r.ingredients.flatMap { it.items })
+        assertEquals(
+            listOf("Zuerst die Brühe mit der Paste aufkochen und das Gemüse darin garen.", "Dann die Nudeln garen."),
+            r.steps.flatMap { it.items },
+        )
+        assertEquals("4 Personen", r.servings)
+        assertEquals("circa 45 Minuten", r.totalTime)
+    }
 }

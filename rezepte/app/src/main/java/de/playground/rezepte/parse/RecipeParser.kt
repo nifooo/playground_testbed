@@ -98,12 +98,29 @@ object RecipeParser {
         if (steps.isEmpty()) {
             findHeading(content, STEP_HEADING)?.let { h -> steps = toSteps(collectAfter(h, preferLists = false)) }
         }
+        // Letzter Versuch: Klassennamen wie "ingredients-line" / "step-content" (eigene Seiten-Layouts)
+        if (ingredients.isEmpty()) {
+            classItems(content, INGREDIENT_CLASS, minLength = 2).takeIf { it.size >= 2 }?.let { ingredients = listOf(Section(null, it)) }
+        }
+        if (steps.isEmpty()) {
+            classItems(content, STEP_CLASS, minLength = 15).takeIf { it.isNotEmpty() }?.let { steps = toSteps(it) }
+        }
+        if (servings == null && node == null) {
+            SERVINGS_TEXT.find(content.body()?.text().orEmpty())?.let { m -> servings = "${m.groupValues[1]} ${m.groupValues[2]}" }
+        }
+        if (total == null && prep == null && cook == null && node == null) {
+            total = content.select("[class~=(?i)(^|-)(total-?)?time$]").map { clean(it.text()) }
+                .firstOrNull { it.length in 3..40 && it.any(Char::isDigit) }
+        }
 
         if (ingredients.isEmpty() && steps.isEmpty()) throw NoRecipeFound()
 
         if (title.isNullOrBlank()) {
             title = doc.selectFirst("meta[property=og:title]")?.attr("content")?.takeIf { it.isNotBlank() }
                 ?: doc.title()
+            // " - Seitenname" am Ende weglassen
+            val site = doc.selectFirst("meta[property=og:site_name]")?.attr("content")?.trim().orEmpty()
+            if (site.isNotEmpty()) title = title.removeSuffix(site).trimEnd().removeSuffix("-").removeSuffix("|").removeSuffix("–").trimEnd()
         }
 
         val notes = dedupe(tips + extractNotes(content), exclude = steps.flatMap { it.items })
@@ -382,8 +399,27 @@ object RecipeParser {
     // ---------------------------------------------------------------- Heuristik
 
     private val INGREDIENT_HEADING = Regex("^\\W*(zutaten|ingredients|einkaufsliste|du brauchst|ihr braucht|was du brauchst)\\b", RegexOption.IGNORE_CASE)
-    private val STEP_HEADING = Regex("^\\W*(zubereitung|anleitung|so geht'?s|so wird'?s gemacht|arbeitsschritte|instructions|directions|method|preparation)\\b", RegexOption.IGNORE_CASE)
+    private val STEP_HEADING = Regex("^\\W*(zubereitung|anleitung|zubereitungsschritte|(und )?so (einfach )?geht'?s|so wird'?s gemacht|arbeitsschritte|instructions|directions|method|preparation)\\b", RegexOption.IGNORE_CASE)
     private const val MAX_NOTES = 15
+
+    /** Einzelne Zutatenzeilen, z. B. class="recipe-ingredients-desktop-line" oder "ingredient-item". */
+    private val INGREDIENT_CLASS = Regex("(?i)ingredients?-(.*-)?(line|item|row|entry)$")
+    /** Schritt-Inhalte, z. B. class="step-content-td", "instruction-text", "step-description". */
+    private val STEP_CLASS = Regex("(?i)(step|instruction)s?-(.*-)?(content|text|description|item|body)(-|$)")
+    private val SERVINGS_TEXT = Regex("(?i)\\bfür\\s+(\\d{1,2})\\s+(Personen|Portionen|Stück)")
+
+    /**
+     * Elemente, deren Klasse zu [re] passt, in Dokument-Reihenfolge – ohne Duplikate
+     * (viele Seiten haben Mobil- und Desktop-Fassung). Verschachtelte Treffer zählen einmal.
+     */
+    private fun classItems(doc: Document, re: Regex, minLength: Int): List<String> {
+        val hits = doc.getElementsByAttribute("class").filter { el -> el.classNames().any { re.containsMatchIn(it) } }
+        val outer = hits.filter { el -> el.parents().none { p -> p in hits } }
+        val seen = HashSet<String>()
+        return outer.map { clean(it.text()) }
+            .filter { it.length >= minLength && it.length < 600 && seen.add(normKey(it)) }
+            .take(60)
+    }
 
     private fun findHeading(doc: Document, re: Regex): Element? =
         doc.select("h1, h2, h3, h4, h5, h6, p > strong:only-child, p > b:only-child")
@@ -475,7 +511,8 @@ object RecipeParser {
     // ---------------------------------------------------------------- Schritte als Stichpunkte
 
     private fun toSteps(items: List<String>): List<Section> {
-        val lines = items.flatMap { htmlToLines(it) }.map(::stripNumbering).filter { it.isNotEmpty() }
+        val lines = items.flatMap { htmlToLines(it) }.map(::stripNumbering)
+            .filter { line -> line.any { it.isLetter() } } // reine Zähler wie "1", "2." (Bildergalerien) weg
         return if (lines.isEmpty()) emptyList() else listOf(Section(null, lines))
     }
 
@@ -514,6 +551,8 @@ object RecipeParser {
 
     // ---------------------------------------------------------------- Bilder
 
+    /** Grafiken des Seiten-Designs (Punkte, Rahmen …), keine Rezeptfotos. */
+    private val THEME_IMAGE = Regex("/wp-content/themes/|/themes/[^/]+/(img|images|assets)/", RegexOption.IGNORE_CASE)
     private val BAD_IMAGE = Regex(
         "(logo|icon|avatar|gravatar|sprite|pixel|emoji|spinner|placeholder|blank\\.gif|loader|badge|banner|/ads?/|" +
             "doubleclick|facebook\\.com|1x1|spacer|tracking|share|social|pinterest|whatsapp|button|rating|star)",
@@ -556,6 +595,7 @@ object RecipeParser {
                 !u.substringBefore('?').endsWith(".svg", true) &&
                 !u.substringBefore('?').endsWith(".gif", true) &&
                 !BAD_IMAGE.containsMatchIn(u.substringAfterLast('/')) &&
+                !THEME_IMAGE.containsMatchIn(u) &&
                 seen.add(imageKey(u))
         }.take(40)
     }
