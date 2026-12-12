@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -99,6 +101,27 @@ fun BrowserScreen(vm: RecipeViewModel, startUrl: String) {
     // Zurück: erst innerhalb der Seite, dann zurück in die App
     BackHandler { if (webView.canGoBack()) webView.goBack() else vm.back() }
 
+    vm.browserFailure?.let { html ->
+        AlertDialog(
+            onDismissRequest = { vm.browserFailure = null },
+            title = { Text("Kein Rezept erkannt") },
+            text = {
+                Text(
+                    "Auf dieser Seite hat die App kein Rezept gefunden. Ist die Seite ganz geladen? Dann noch " +
+                        "einmal versuchen.\n\nWenn es dauerhaft nicht klappt, kannst du die Seite als Datei teilen " +
+                        "(z. B. an dich selbst) – damit lässt sich die Erkennung für diese Website verbessern.",
+                )
+            },
+            confirmButton = { TextButton(onClick = { vm.browserFailure = null }) { Text("OK") } },
+            dismissButton = {
+                TextButton(onClick = {
+                    vm.browserFailure = null
+                    sharePageHtml(context, html, webView.url ?: currentUrl)
+                }) { Text("Seite teilen") }
+            },
+        )
+    }
+
     Scaffold(
         topBar = {
             Column {
@@ -161,4 +184,18 @@ fun BrowserScreen(vm: RecipeViewModel, startUrl: String) {
     ) { padding ->
         AndroidView(factory = { webView }, modifier = Modifier.padding(padding).fillMaxSize())
     }
+}
+
+/** Speichert das HTML der Seite im Cache und öffnet "Teilen" (zur Analyse der Erkennung). */
+private fun sharePageHtml(context: android.content.Context, html: String, url: String) {
+    val dir = java.io.File(context.cacheDir, "pdf").apply { mkdirs() }
+    val name = (android.net.Uri.parse(url).host ?: "seite").replace(Regex("[^A-Za-z0-9.-]"), "_")
+    val f = java.io.File(dir, "$name.html")
+    f.writeText("<!-- Quelle: $url -->\n$html")
+    val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", f)
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/html")
+        .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+        .putExtra(android.content.Intent.EXTRA_SUBJECT, "Rezeptseite: $url")
+        .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    context.startActivity(android.content.Intent.createChooser(send, "Seite teilen"))
 }

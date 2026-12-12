@@ -204,6 +204,9 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
         navigate(Screen.Browser(url))
     }
 
+    /** HTML einer Seite, auf der kein Rezept erkannt wurde (für "Seite teilen" zur Analyse). */
+    var browserFailure by mutableStateOf<String?>(null)
+
     /** Rezept aus der Seite übernehmen, die gerade im eingebauten Browser angezeigt wird. */
     fun importFromBrowser(html: String, url: String) {
         if (busy) return
@@ -217,7 +220,7 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                message = "Auf dieser Seite wurde (noch) kein Rezept gefunden. Ist sie ganz geladen?"
+                browserFailure = html
             } finally {
                 busy = false
             }
