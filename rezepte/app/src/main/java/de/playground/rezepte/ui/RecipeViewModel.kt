@@ -44,6 +44,7 @@ enum class SortOrder(val label: String) {
     OLDEST("Älteste"),
     AZ("A–Z"),
     ZA("Z–A"),
+    LABEL("Nach Label"),
 }
 
 enum class Tab(val label: String) { RECIPES("Rezepte"), WEEK("Wochenplan"), SHOPPING("Einkauf") }
@@ -102,8 +103,75 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
     fun sorted(list: List<Recipe>): List<Recipe> = when (sortOrder) {
         SortOrder.NEWEST -> list.sortedByDescending { it.createdAt }
         SortOrder.OLDEST -> list.sortedBy { it.createdAt }
-        SortOrder.AZ -> list.sortedWith { a, b -> collator.compare(a.title, b.title) }
+        SortOrder.AZ, SortOrder.LABEL -> list.sortedWith { a, b -> collator.compare(a.title, b.title) }
         SortOrder.ZA -> list.sortedWith { a, b -> collator.compare(b.title, a.title) }
+    }
+
+    // ------------------------------------------------------------ Labels
+
+    /** Alle vergebenen Labels, alphabetisch. */
+    val allLabels: List<String>
+        get() = recipes.flatMap { it.labels }.distinct().sortedWith(collator)
+
+    /** Aktiver Label-Filter: nur Rezepte, die ALLE gewählten Labels haben. Wird gespeichert. */
+    var labelFilter by mutableStateOf(prefs.getStringSet("labelFilter", emptySet())!!.toSet())
+        private set
+
+    fun toggleLabelFilter(label: String) {
+        saveLabelFilter(if (label in labelFilter) labelFilter - label else labelFilter + label)
+    }
+
+    fun clearLabelFilter() = saveLabelFilter(emptySet())
+
+    private fun saveLabelFilter(f: Set<String>) {
+        labelFilter = f
+        prefs.edit().putStringSet("labelFilter", f).apply()
+    }
+
+    /** Rezepte nach Label-Filter (Labels, die es nicht mehr gibt, werden ignoriert). */
+    fun filteredByLabels(list: List<Recipe>): List<Recipe> {
+        val active = labelFilter.filter { it in allLabels }
+        return if (active.isEmpty()) list else list.filter { r -> active.all { it in r.labels } }
+    }
+
+    /** Gruppen für "Nach Label": ein Rezept mit mehreren Labels steht in jeder Gruppe; null = ohne Label. */
+    fun groupedByLabel(list: List<Recipe>): List<Pair<String?, List<Recipe>>> {
+        val sortedList = sorted(list)
+        val groups = allLabels.mapNotNull { l -> sortedList.filter { l in it.labels }.takeIf { it.isNotEmpty() }?.let { l to it } }
+        val none = sortedList.filter { it.labels.isEmpty() }
+        return groups + (if (none.isEmpty()) emptyList() else listOf(null to none))
+    }
+
+    /** Label an einem Rezept setzen oder entfernen. */
+    fun setLabel(recipeId: String, label: String, on: Boolean) {
+        persist(recipes.map { r ->
+            if (r.id != recipeId) r
+            else if (on) r.copy(labels = (r.labels + label).distinct().sortedWith(collator))
+            else r.copy(labels = r.labels - label)
+        })
+    }
+
+    /** Neues Label anlegen und dem Rezept geben. Gleich geschriebene Labels (groß/klein) werden zusammengelegt. */
+    fun addLabel(recipeId: String, name: String) {
+        val clean = name.trim().replace(Regex("\\s+"), " ").take(30)
+        if (clean.isEmpty()) return
+        val label = allLabels.firstOrNull { it.equals(clean, ignoreCase = true) } ?: clean
+        setLabel(recipeId, label, true)
+    }
+
+    fun renameLabel(old: String, new: String) {
+        val clean = new.trim().replace(Regex("\\s+"), " ").take(30)
+        if (clean.isEmpty() || clean == old) return
+        val target = allLabels.firstOrNull { it != old && it.equals(clean, ignoreCase = true) } ?: clean
+        persist(recipes.map { r ->
+            if (old !in r.labels) r else r.copy(labels = (r.labels - old + target).distinct().sortedWith(collator))
+        })
+        if (old in labelFilter) saveLabelFilter(labelFilter - old + target)
+    }
+
+    fun deleteLabel(label: String) {
+        persist(recipes.map { r -> if (label in r.labels) r.copy(labels = r.labels - label) else r })
+        if (label in labelFilter) saveLabelFilter(labelFilter - label)
     }
 
     var weekPlan by mutableStateOf(WeekPlan())

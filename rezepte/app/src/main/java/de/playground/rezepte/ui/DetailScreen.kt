@@ -72,6 +72,7 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var planDialog by rememberSaveable { mutableStateOf(false) }
+    var labelDialog by rememberSaveable { mutableStateOf(false) }
     var bringAsk by rememberSaveable { mutableStateOf(false) }
     val pdf = rememberPdfActions(vm, PdfDoc.OfRecipe(recipeId), recipe.title)
     // Abgehakte Zutaten (nur solange das Rezept offen ist)
@@ -102,6 +103,10 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
                             DropdownMenuItem(
                                 text = { Text("Zum Wochenplan …") },
                                 onClick = { menuOpen = false; planDialog = true },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Labels …") },
+                                onClick = { menuOpen = false; labelDialog = true },
                             )
                             DropdownMenuItem(
                                 text = { Text("In Bring! öffnen") },
@@ -188,6 +193,31 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
                                 ),
                             )
                         }
+                    }
+                }
+                // Labels (antippen = bearbeiten)
+                FlowRow(
+                    Modifier.padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    recipe.labels.forEach { l ->
+                        AssistChip(
+                            onClick = { labelDialog = true },
+                            label = { Text("🏷 $l") },
+                            border = null,
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = LocalPastels.current.tint(l.hashCode()),
+                                labelColor = LocalPastels.current.onTint,
+                            ),
+                        )
+                    }
+                    if (recipe.labels.isEmpty()) {
+                        Text(
+                            "🏷 Label vergeben",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clickable { labelDialog = true }.padding(vertical = 4.dp),
+                        )
                     }
                 }
                 val planned = vm.daysOf(recipeId)
@@ -295,6 +325,8 @@ fun DetailScreen(vm: RecipeViewModel, recipeId: String) {
         onAddToShopping = { vm.addRecipeToShopping(recipeId) },
         onDismiss = { bringAsk = false },
     )
+
+    if (labelDialog) LabelPickerDialog(vm, recipeId) { labelDialog = false }
 
     if (planDialog) {
         val planned = vm.daysOf(recipeId)

@@ -60,19 +60,26 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.playground.rezepte.model.Recipe
+import androidx.compose.material3.TextButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ListScreen(vm: RecipeViewModel) {
     var query by rememberSaveable { mutableStateOf("") }
     var menuOpen by remember { mutableStateOf(false) }
+    var manageLabels by rememberSaveable { mutableStateOf(false) }
     val backup = rememberBackupActions(vm)
     val all = vm.recipes
+    val labels = vm.allLabels
     val shown = vm.sorted(
-        if (query.isBlank()) all else all.filter { r ->
-            r.title.contains(query, true) || r.ingredients.any { s -> s.items.any { it.contains(query, true) } }
-        },
+        vm.filteredByLabels(
+            if (query.isBlank()) all else all.filter { r ->
+                r.title.contains(query, true) || r.labels.any { it.contains(query, true) } ||
+                    r.ingredients.any { s -> s.items.any { it.contains(query, true) } }
+            },
+        ),
     )
+    val groups = if (vm.sortOrder == SortOrder.LABEL) vm.groupedByLabel(shown) else null
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -85,6 +92,10 @@ fun ListScreen(vm: RecipeViewModel) {
                         else Icon(Icons.Default.MoreVert, "Mehr")
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Labels verwalten …") },
+                            onClick = { menuOpen = false; manageLabels = true },
+                        )
                         DropdownMenuItem(
                             text = { Text("Daten exportieren …") },
                             onClick = { menuOpen = false; backup.export() },
@@ -157,14 +168,67 @@ fun ListScreen(vm: RecipeViewModel) {
                     }
                 }
             }
-            items(shown, key = { it.id }) { r -> RecipeCard(r) { vm.navigate(Screen.Detail(r.id)) } }
+            if (labels.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    // Label-Filter: angetippte Labels blenden alle anderen Rezepte aus
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("🏷", fontSize = 18.sp)
+                        labels.forEachIndexed { i, l ->
+                            val on = l in vm.labelFilter
+                            FilterChip(
+                                selected = on,
+                                onClick = { vm.toggleLabelFilter(l) },
+                                label = { Text(l) },
+                                leadingIcon = if (on) {
+                                    { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
+                                } else null,
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = LocalPastels.current.tint(l.hashCode()).copy(alpha = 0.45f),
+                                    labelColor = LocalPastels.current.onTint,
+                                    selectedContainerColor = LocalPastels.current.tint(l.hashCode()),
+                                    selectedLabelColor = LocalPastels.current.onTint,
+                                    selectedLeadingIconColor = LocalPastels.current.onTint,
+                                ),
+                                border = null,
+                            )
+                        }
+                        if (vm.labelFilter.any { it in labels }) {
+                            TextButton(onClick = { vm.clearLabelFilter() }) { Text("Alle zeigen") }
+                        }
+                    }
+                }
+            }
+            if (groups != null) {
+                groups.forEach { (label, list) ->
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "h-$label") {
+                        Text(
+                            label ?: "Ohne Label",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 8.dp, start = 4.dp),
+                        )
+                    }
+                    items(list, key = { "$label/${it.id}" }) { r -> RecipeCard(r) { vm.navigate(Screen.Detail(r.id)) } }
+                }
+            } else {
+                items(shown, key = { it.id }) { r -> RecipeCard(r) { vm.navigate(Screen.Detail(r.id)) } }
+            }
             if (shown.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text("Nichts gefunden.", Modifier.padding(24.dp), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        if (vm.labelFilter.any { it in labels }) "Keine Rezepte mit diesen Labels." else "Nichts gefunden.",
+                        Modifier.padding(24.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
                 }
             }
         }
     }
+    if (manageLabels) ManageLabelsDialog(vm) { manageLabels = false }
 }
 
 @Composable
@@ -193,6 +257,15 @@ private fun RecipeCard(r: Recipe, onClick: () -> Unit) {
                 minLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (r.labels.isNotEmpty()) {
+                Text(
+                    r.labels.joinToString(" · "),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             val meta = listOfNotNull(r.totalTime ?: r.cookTime, hostOf(r.sourceUrl)).joinToString(" · ")
             if (meta.isNotEmpty()) {
                 Text(

@@ -34,6 +34,8 @@ data class Recipe(
      * z. B. Bring! es lesen. null = unbekannt (vor dieser Funktion importiert).
      */
     val structured: Boolean? = null,
+    /** Eigene Labels, z. B. "Vegetarisch", "Schnell", "Für Gäste". */
+    val labels: List<String> = emptyList(),
 ) {
     /** Ohne gespeicherte Info: Portionen/Zeiten kommen bei uns nur aus dem Standardformat. */
     val likelyStructured: Boolean

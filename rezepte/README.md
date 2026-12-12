@@ -26,6 +26,19 @@ Zubereitung, „Gut zu wissen“ und Quelle, mit Seitenzahlen. Lange Rezepte lau
 mehrere Seiten (`data/PdfWriter.kt`, nutzt Androids eingebautes `PdfDocument`).
 
 
+
+## Labels
+
+Eigene Labels für Rezepte, z. B. „Vegetarisch“, „Schnell“, „Für Gäste“:
+- **Vergeben:** im Rezept unter dem Titel auf „🏷 Label vergeben“ bzw. ein Label tippen, oder
+  **⋮ → Labels …** – vorhandene ankreuzen oder ein neues anlegen.
+- **Filtern:** In der Rezeptliste stehen alle Labels als Chips. Angetippte Labels blenden alle
+  Rezepte ohne diese Labels aus (bei mehreren: Rezepte mit *allen* gewählten Labels).
+  „Alle zeigen“ hebt den Filter auf.
+- **Sortieren:** „Nach Label“ gruppiert die Liste nach Labels („Ohne Label“ zuletzt).
+- **Verwalten:** Rezeptliste **⋮ → Labels verwalten …** – umbenennen oder löschen.
+- Labels sind Teil der Daten-Sicherung.
+
 ## Seiten, die den Abruf blockieren
 
 Manche Seiten (z. B. rewe.de) sperren den direkten Abruf (Fehler 403). Dann bietet die App
