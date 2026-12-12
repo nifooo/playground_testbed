@@ -30,8 +30,8 @@ mehrere Seiten (`data/PdfWriter.kt`, nutzt Androids eingebautes `PdfDocument`).
 
 Manche Seiten (z. B. rewe.de) sperren den direkten Abruf (Fehler 403). Dann bietet die App
 **„Im Browser öffnen“** an: Die Seite lädt in einem eingebauten Browserfenster wie in einem normalen
-Browser; nach dem Wegtippen des Cookie-Hinweises holt **„Rezept übernehmen“** das Rezept aus der
-angezeigten Seite (`ui/BrowserScreen.kt`). Das hilft auch bei Seiten, die ihr Rezept erst per
+Browser; **„Rezept übernehmen“** holt das Rezept aus der
+angezeigten Seite – auch ohne den Cookie-Hinweis zu bestätigen (`ui/BrowserScreen.kt`). Das hilft auch bei Seiten, die ihr Rezept erst per
 JavaScript nachladen.
 
 ## Wochenplan

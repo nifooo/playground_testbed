@@ -60,6 +60,10 @@ fun BrowserScreen(vm: RecipeViewModel, startUrl: String) {
             settings.domStorageEnabled = true
             settings.loadWithOverviewMode = true
             settings.useWideViewPort = true
+            // Mit zwei Fingern zoomen – falls ein Hinweis-Fenster nicht ganz ins Bild passt
+            settings.setSupportZoom(true)
+            settings.builtInZoomControls = true
+            settings.displayZoomControls = false
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             webViewClient = object : WebViewClient() {
@@ -129,7 +133,7 @@ fun BrowserScreen(vm: RecipeViewModel, startUrl: String) {
             Surface(tonalElevation = 3.dp) {
                 Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
                     Text(
-                        "Cookie-Hinweis ggf. wegtippen, dann:",
+                        "Cookie-Hinweis musst du nicht bestätigen – das Rezept steckt trotzdem in der Seite.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
