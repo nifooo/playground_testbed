@@ -34,6 +34,8 @@ sealed interface Screen {
     /** Bildauswahl – für einen neuen Entwurf (recipeId == null) oder ein gespeichertes Rezept. */
     data class PickImage(val recipeId: String?) : Screen
     data class Detail(val recipeId: String) : Screen
+    /** Eingebauter Browser für Seiten, die den direkten Abruf blockieren. */
+    data class Browser(val url: String) : Screen
 }
 
 /** Sortierung der Rezeptliste. */
@@ -62,7 +64,8 @@ sealed interface BringStep {
 sealed interface ImportState {
     data object Idle : ImportState
     data object Loading : ImportState
-    data class Error(val message: String) : ImportState
+    /** [canUseBrowser]: Die Seite lässt sich evtl. über den eingebauten Browser holen. */
+    data class Error(val message: String, val canUseBrowser: Boolean = false) : ImportState
 }
 
 class RecipeViewModel(app: Application) : AndroidViewModel(app) {
@@ -185,11 +188,38 @@ class RecipeViewModel(app: Application) : AndroidViewModel(app) {
                 importState = ImportState.Idle
                 if (screen is Screen.Import) navigate(Screen.PickImage(null))
             } catch (e: RecipeParser.NoRecipeFound) {
-                importState = ImportState.Error(e.message ?: "Kein Rezept gefunden.")
+                importState = ImportState.Error(e.message ?: "Kein Rezept gefunden.", canUseBrowser = true)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                importState = ImportState.Error(e.message ?: "Die Seite konnte nicht geladen werden.")
+                importState = ImportState.Error(e.message ?: "Die Seite konnte nicht geladen werden.", canUseBrowser = true)
+            }
+        }
+    }
+
+    /** Öffnet die eingegebene Adresse im eingebauten Browser. */
+    fun openImportInBrowser() {
+        val url = RecipeStore.extractUrl(urlInput) ?: return
+        importState = ImportState.Idle
+        navigate(Screen.Browser(url))
+    }
+
+    /** Rezept aus der Seite übernehmen, die gerade im eingebauten Browser angezeigt wird. */
+    fun importFromBrowser(html: String, url: String) {
+        if (busy) return
+        busy = true
+        viewModelScope.launch {
+            try {
+                val r = withContext(Dispatchers.Default) { store.recipeFromHtml(html, url) }
+                draft = r
+                if (screen is Screen.Browser) backStack.removeAt(backStack.lastIndex)
+                navigate(Screen.PickImage(null))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message = "Auf dieser Seite wurde (noch) kein Rezept gefunden. Ist sie ganz geladen?"
+            } finally {
+                busy = false
             }
         }
     }

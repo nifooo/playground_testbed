@@ -99,11 +99,21 @@ fun ImportScreen(vm: RecipeViewModel) {
                 is ImportState.Error -> Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
                 ) {
-                    Text(
-                        st.message,
-                        Modifier.padding(16.dp),
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                    )
+                    Column(Modifier.padding(16.dp)) {
+                        Text(st.message, color = MaterialTheme.colorScheme.onErrorContainer)
+                        if (st.canUseBrowser) {
+                            Text(
+                                "Im eingebauten Browser lässt sich die Seite oft trotzdem laden – " +
+                                    "dort dann auf „Rezept übernehmen“ tippen.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                            Button(onClick = { vm.openImportInBrowser() }, modifier = Modifier.padding(top = 12.dp)) {
+                                Text("Im Browser öffnen")
+                            }
+                        }
+                    }
                 }
                 ImportState.Idle -> {}
             }

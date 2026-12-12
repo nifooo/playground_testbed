@@ -56,7 +56,16 @@ class RecipeStore(private val context: Context) {
         } catch (e: java.net.SocketTimeoutException) {
             throw IOException("Die Webseite antwortet nicht (Zeitüberschreitung).")
         }
-        val location = doc.location().ifBlank { url }
+        return recipeFrom(doc, doc.location().ifBlank { url })
+    }
+
+    /**
+     * Rezept aus HTML, das der eingebaute Browser geladen hat (für Seiten, die den direkten Abruf
+     * blockieren). Läuft im Hintergrund-Thread.
+     */
+    fun recipeFromHtml(html: String, url: String): Recipe = recipeFrom(Jsoup.parse(html, url), url)
+
+    private fun recipeFrom(doc: org.jsoup.nodes.Document, location: String): Recipe {
         if (RecipeParser.findJsonLdRecipe(doc) == null) {
             // Druckansicht? Dann den Original-Artikel versuchen – der hat meist das Standardformat.
             for (alt in RecipeParser.originalArticleCandidates(doc, location)) {

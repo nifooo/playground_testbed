@@ -54,6 +54,7 @@ fun RecipeApp(vm: RecipeViewModel) {
                 Screen.Import -> ImportScreen(vm)
                 is Screen.PickImage -> ImagePickerScreen(vm, s.recipeId)
                 is Screen.Detail -> DetailScreen(vm, s.recipeId)
+                is Screen.Browser -> BrowserScreen(vm, s.url)
             }
         }
         ImportDialog(vm)
