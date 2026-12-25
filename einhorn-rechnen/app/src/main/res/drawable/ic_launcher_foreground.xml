@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Horn -->
+    <path android:fillColor="#FFD54F" android:strokeColor="#B8860B" android:strokeWidth="2"
+        android:pathData="M46,62 L62,62 L56,28 Z" />
+    <!-- Kopf -->
+    <path android:fillColor="#C39BE8" android:strokeColor="#6A2C91" android:strokeWidth="2.5"
+        android:pathData="M54,60 m-16,0 a16,13 0 1,0 32,0 a16,13 0 1,0 -32,0" />
+    <!-- Auge -->
+    <path android:fillColor="#2B1B3A" android:pathData="M60,58 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
+    <!-- Plus -->
+    <path android:fillColor="#FFFFFF" android:strokeColor="#2E7D32" android:strokeWidth="1.5"
+        android:pathData="M74,36 h5 v-5 h5 v5 h5 v5 h-5 v5 h-5 v-5 h-5 z" />
+</vector>
